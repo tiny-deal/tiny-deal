@@ -1,0 +1,548 @@
+/* SPDX-License-Identifier: AGPL-3.0-or-later */
+/* tiny-deal · Seating: a room's table between games, laid out as the table it will be: the seats round the edge,
+   the game choice in the middle with the shuffle and the invite under it, your chair at the bottom. Its own
+   classes throughout (rule 8). It fills the stage like a table does, and must fit a phone without scrolling or
+   pushing the page sideways (rule 7). */
+
+.seating {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(8px, 2dvh, 20px);
+  padding: 4px 12px 12px;
+  overflow: hidden;
+}
+.seating--note {
+  justify-content: center;
+  gap: 16px;
+}
+.seating__note {
+  margin: 0;
+  max-width: 22rem;
+  color: var(--text-dim);
+  text-align: center;
+  line-height: 1.4;
+}
+
+/* The table: the seat across at the top, the side seats at the edges, the game choice in the middle with Shuffle
+   seats and Invite under it, and your seat at the bottom, where your thumb is (docs/design.md: the seating
+   screen). */
+.seating__table {
+  display: grid;
+  width: min(100%, 30rem);
+  /* A compass: the seats evenly round the middle, the table centred in the felt, nobody pushed to its edges;
+     whatever height is spare lies above and below, not between them. */
+  flex: 1 1 auto;
+  min-height: 0;
+  align-content: center;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  /* A compass on every screen: across at the top, the sides flanking the middle, you at the bottom. */
+  grid-template-areas: '. top .' 'left middle right' 'bottom bottom bottom';
+  row-gap: clamp(8px, 2.4dvh, 22px);
+  column-gap: clamp(8px, 3vw, 28px);
+  align-items: center;
+}
+.seating__table--3 {
+  grid-template-areas: 'left middle right' 'bottom bottom bottom';
+}
+.seating__table--2 {
+  grid-template-areas: '. top .' '. middle .' 'bottom bottom bottom';
+}
+
+/* Five: the two across the top share it, the side seats flanking the middle, as Oh Sh*t's table seats them. */
+.seating__table--5 {
+  grid-template-columns: auto minmax(0, 1fr) minmax(0, 1fr) auto;
+  grid-template-areas: '. topleft topright .' 'left middle middle right' 'bottom bottom bottom bottom';
+}
+
+/* Six: three across the top, the outer two over the side seats. */
+.seating__table--6 {
+  grid-template-areas: 'topleft top topright' 'left middle right' 'bottom bottom bottom';
+}
+
+@media (min-aspect-ratio: 1/1) {
+  .seating__table,
+  .seating__table--3,
+  .seating__table--5 {
+    width: min(100%, 44rem);
+  }
+}
+
+.seating__middle {
+  grid-area: middle;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.seating__row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+}
+.seating__shuffle {
+  border: 0;
+}
+
+/* The invite: outlined, the most visible control after your gold Ready, never gold. */
+.invite__copy {
+  min-width: 6.5rem;
+}
+
+/* A seat: the same box for everyone, one size whatever is in it, so nothing moves when a name arrives or a level
+   changes. Name over the second line. */
+.seat-s {
+  box-sizing: border-box;
+  width: 5.25rem;
+  height: 3.5rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  padding: 0 6px 2px;
+  border-radius: 10px;
+  text-align: center;
+  text-shadow: var(--ink-shadow);
+}
+
+/* Seating speaks the table's language: a seat is a name in ink with its level under it, no box round it, the level
+   dotted where a tap changes it. The box keeps its size (rule 1); it is only not drawn. */
+:root:not([data-texture='wood']) .seat-s {
+  box-shadow: none;
+}
+
+/* An AI's seat, tapped to cycle its level: a button that looks like every other seat. */
+.seat-s--pick {
+  position: relative;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+:root:not([data-texture='wood']) .seat-s--pick:hover {
+  box-shadow: none;
+  background: color-mix(in srgb, var(--on-surface) 7%, transparent);
+}
+.seat-s--pick:focus-visible {
+  outline: 2px solid var(--on-surface);
+  outline-offset: 3px;
+}
+
+/* For a moment after a tap: how many levels there are, and where this one is. Inside the box, so it never resizes. */
+.seat-s__dots {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 4px;
+  display: flex;
+  justify-content: center;
+  gap: 3px;
+  opacity: 0;
+  transition: opacity 180ms;
+  pointer-events: none;
+}
+.seat-s__dots--on {
+  opacity: 1;
+}
+.seat-s__dots i {
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--on-surface) 32%, transparent);
+}
+.seat-s__dots i.seat-s__dot--on {
+  background: var(--on-surface);
+}
+.seat-s--pick .seat-s__name,
+.seat-s--pick .seat-s__mark {
+  transition: translate 180ms;
+}
+.seat-s--pick:has(.seat-s__dots--on) .seat-s__name,
+.seat-s--pick:has(.seat-s__dots--on) .seat-s__mark {
+  translate: 0 -3px;
+}
+.seat-s--top {
+  grid-area: top;
+  justify-self: center;
+}
+.seat-s--left {
+  grid-area: left;
+}
+.seat-s--topleft {
+  grid-area: topleft;
+  justify-self: center;
+}
+.seat-s--topright {
+  grid-area: topright;
+  justify-self: center;
+}
+.seat-s--right {
+  grid-area: right;
+}
+.seat-s--bottom {
+  grid-area: bottom;
+  justify-self: center;
+}
+.seating__you {
+  grid-area: bottom;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+
+/* Ready, centred under your seat; Watch instead quietly to its right. */
+.seating__acts {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  column-gap: 6px;
+  width: 100%;
+  min-height: 2.75rem;
+}
+.seating__acts > :first-child {
+  grid-column: 2;
+}
+.seating__acts > .seating__ghost {
+  justify-self: start;
+  border: 0;
+  background: none;
+  color: var(--text-dim);
+  font-size: 0.85rem;
+}
+.seating__acts > .seating__ghost:hover {
+  color: var(--text);
+}
+
+/* A watcher's Sit down, beside the Ready that deals the AIs a game: quiet, as Watch instead is. */
+.seating__acts > .seating__sit:not(:first-child) {
+  justify-self: start;
+  border: 0;
+  font-size: 0.85rem;
+}
+.seat-s--you .seat-s__mark {
+  font-variant-numeric: tabular-nums;
+}
+
+/* The invite, face down in the middle (InviteCard.tsx) A card's size and shape: its back until tapped (a room's
+   code is never on screen unasked), its face the invite link as a QR code, white for any phone's camera. */
+.invitecard {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+
+/* The invite is a card resting on the table, from the deck being played: its own back's keylines, the shadow of a
+   card that has landed, far enough off square that its lettering is seen to lean with it. */
+.invitecard__card {
+  /* A card's size, held to the height a short phone has to spare. */
+  width: min(clamp(6rem, 27vw, 8.75rem), 19dvh);
+  aspect-ratio: 5 / 7;
+  display: grid;
+  place-items: center;
+  align-content: center;
+  gap: 6px;
+  padding: 9px;
+  border: 0;
+  background: var(--card-back, #1f4f9a);
+  color: #fbf9f4;
+  font: inherit;
+  cursor: pointer;
+  border-radius: 6% / 4.286%;
+  rotate: -4deg;
+  box-shadow:
+    var(--elev-1, 0 1px 2px rgba(0, 0, 0, 0.3)),
+    inset 0 0 0 5px #fbf9f4,
+    inset 0 0 0 7px var(--card-back, #1f4f9a),
+    inset 0 0 0 8px rgb(255 255 255 / 0.48);
+}
+
+/* Turned over it is the same card on the same table, so the code keeps its degree off square too; a scanner reads
+   it at any angle. */
+.invitecard__card--up {
+  color: #1c1b1a;
+  background: #fbf9f4;
+  box-shadow: var(--elev-1, 0 1px 2px rgba(0, 0, 0, 0.3));
+}
+.invitecard__back {
+  display: grid;
+  gap: 4px;
+  text-align: center;
+}
+.invitecard__title {
+  font-weight: 700;
+  font-size: 1.05rem;
+}
+.invitecard__hint {
+  line-height: 1.25;
+  opacity: 0.85;
+  font-size: 0.8125rem;
+}
+.invitecard__qr {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+.invitecard__face-note {
+  font-size: 0.72rem;
+  font-weight: 600;
+}
+
+/* The table is waiting on this seat: the same quiet lift a seat gets on its turn. */
+.seat-s--waiting {
+  border-color: rgba(255, 255, 255, 0.22);
+  /* Only a name in it: dead centre. */
+  padding-bottom: 0;
+}
+:root:not([data-texture='wood']) .seat-s--waiting {
+  background: none;
+  box-shadow: inset 0 0 0 2px var(--turn-ink, var(--accent));
+}
+.seat-s--ready {
+  border-color: var(--chosen-line);
+}
+.seat-s__name {
+  max-width: 100%;
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: var(--text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* An AI's level: secondary, but read at a glance (docs/flows.md: AI personas). */
+.seat-s--ai .seat-s__mark {
+  font-size: 0.8125rem;
+  font-weight: 500;
+}
+.seat-s__mark {
+  max-width: 100%;
+  font-size: 0.72rem;
+  color: var(--text-dim);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.seat-s--pick.seat-s--ai .seat-s__mark {
+  text-decoration: underline dotted;
+  text-decoration-color: color-mix(in srgb, currentColor 70%, transparent);
+  text-underline-offset: 3px;
+}
+:root:not([data-texture='wood']) .seat-s--ready .seat-s__mark {
+  color: var(--on-surface);
+}
+
+/* Your chair: the name edited in place, Ready under it. */
+.seat-s__form {
+  width: 100%;
+}
+.seat-s__input {
+  width: 100%;
+  color: var(--text);
+  font: inherit;
+  font-weight: 700;
+  text-align: center;
+  /* 16px or more, or iOS zooms the page when the field takes focus. */
+  font-size: max(1.05rem, 16px);
+}
+.seat-s__input::placeholder {
+  color: var(--text-dim);
+  font-weight: 400;
+}
+.seat-s__input:focus {
+  outline: none;
+}
+.seating__back {
+  min-width: 14rem;
+}
+
+/* Watching: the game in progress, with nothing to press but the way back. */
+.watching__middle {
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+}
+.watching__game {
+  font-weight: 600;
+  color: var(--text);
+}
+.watching__progress {
+  font-size: 0.8rem;
+  color: var(--text-dim);
+}
+
+/* An invite says so: whose table, which game, how many here (Seating.tsx), until you are Ready. */
+.seating__invited {
+  margin: 0;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-height: 1.3em;
+  font: var(--type-caption);
+  color: var(--text);
+  text-align: center;
+}
+
+/* Watch instead: the secondary choice, on its own line under the table. Its room always held. */
+.seating__aside {
+  min-height: 2.5rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.seating__aside .seating__ghost {
+  border: 0;
+  font-size: 0.85rem;
+}
+:root:not([data-texture='wood']) .seating__ghost {
+  font: var(--type-meta);
+  min-height: 44px;
+}
+
+/* Your seat: wider, for a name, and a field that looks like one. */
+.seat-s--you {
+  width: 9rem;
+}
+.seat-s--you .seat-s__input {
+  padding: 2px 6px;
+  border: 1px solid color-mix(in srgb, var(--on-surface) 38%, transparent);
+  border-radius: 6px;
+  background: rgba(0, 0, 0, 0.18);
+}
+.seat-s--you .seat-s__input:placeholder-shown {
+  border-color: var(--accent);
+}
+.seat-s--you .seat-s__input:focus {
+  border: 1px solid var(--accent);
+}
+
+/* Your seat: one field, not a field inside a seat-shaped field. Your name on a line, the accent's line while you
+   type. */
+:root:not([data-texture='wood']) .seat-s--you .seat-s__input {
+  border: 0;
+  border-bottom: 1px solid color-mix(in srgb, var(--on-surface) 45%, transparent);
+  border-radius: 0;
+  background: none;
+  padding: 3px 4px;
+}
+:root:not([data-texture='wood']) .seat-s--you .seat-s__input:focus {
+  border-bottom-color: var(--accent);
+}
+:root:not([data-texture='wood']) .felt .seating__aside .btn.seating__ghost:not(.btn--primary) {
+  background: none;
+  border-color: transparent;
+  box-shadow: none;
+  color: var(--on-surface-dim);
+}
+:root:not([data-texture='wood']) .felt .seating__aside .btn.seating__ghost:not(.btn--primary):hover {
+  background: none;
+  color: var(--on-surface);
+}
+
+/* The table's rules (TableRules.tsx), between the middle and your seat, the table's whole width. */
+.seating__table:has(.trules) {
+  grid-template-areas: '. top .' 'left middle right' 'rules rules rules' 'bottom bottom bottom';
+}
+.seating__table--3:has(.trules) {
+  grid-template-areas: 'left middle right' 'rules rules rules' 'bottom bottom bottom';
+}
+.seating__table--2:has(.trules) {
+  grid-template-areas: '. top .' '. middle .' 'rules rules rules' 'bottom bottom bottom';
+}
+.seating__table--5:has(.trules) {
+  grid-template-areas: '. topleft topright .' 'left middle middle right' 'rules rules rules rules' 'bottom bottom bottom bottom';
+}
+.seating__table--6:has(.trules) {
+  grid-template-areas: 'topleft top topright' 'left middle right' 'rules rules rules' 'bottom bottom bottom';
+}
+/* The invite gives the rules some of its height, and the rows close up on a short phone. */
+.seating__table:has(.trules) .invitecard__card {
+  width: min(clamp(5rem, 24vw, 8.75rem), 15dvh);
+  padding: 7px;
+}
+.seating:has(.trules) .invitecard__hint {
+  font-size: 0.75rem;
+  line-height: 1.15;
+}
+@media (max-height: 740px) {
+  .seating:has(.trules) {
+    gap: 0;
+    padding-bottom: 4px;
+  }
+  .seating__table:has(.trules) {
+    row-gap: 4px;
+  }
+  .seating__table:has(.trules) .seating__you {
+    gap: 4px;
+  }
+}
+.trules {
+  grid-area: rules;
+  justify-self: center;
+  color: var(--on-surface);
+  font: var(--type-meta);
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 2px 6px;
+}
+.trules button {
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.trules button:disabled {
+  cursor: default;
+}
+.trules button:focus-visible {
+  outline: 2px solid var(--on-surface);
+  outline-offset: 1px;
+}
+.trules__value {
+  display: inline-grid;
+}
+.trules__value > span {
+  grid-area: 1 / 1;
+}
+.trules__off {
+  visibility: hidden;
+}
+
+.trules .trules__rule {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 1px;
+  min-width: 6rem;
+  min-height: 3rem;
+  padding: 2px 8px;
+  border-radius: 10px;
+}
+.trules__label {
+  font-size: 0.8125rem;
+  color: var(--on-surface-dim);
+}
+.trules__value {
+  text-align: center;
+  font-size: 1.05rem;
+  font-weight: 700;
+  text-decoration: underline dotted;
+  text-decoration-color: color-mix(in srgb, currentColor 60%, transparent);
+  text-underline-offset: 4px;
+}
+@media (max-height: 740px) {
+  .trules .trules__rule {
+    min-height: 2.75rem;
+  }
+}

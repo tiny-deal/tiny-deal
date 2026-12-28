@@ -1,0 +1,180 @@
+/* SPDX-License-Identifier: AGPL-3.0-or-later */
+/* -------------------------------------------------------------------------
+   tiny-deal · Knockout Whist's own pieces. The table is the kit's four seats
+   (src/ui/styles/kit.css); what only Knockout Whist has lives here, every
+   class beginning `knockout-whist-` (CLAUDE.md, rule 8). Loaded with the
+   game's own chunk.
+   ------------------------------------------------------------------------- */
+
+/* Legibility floor for the seven-card fan (rule 6): each card's sliver clears its index. */
+.knockout-whist-hand {
+  min-width: calc(var(--card-w) * 3 + 40px);
+}
+.knockout-whist-hand .card {
+  margin-left: calc(min(var(--hand-step), (100% - var(--card-w)) / 6) - var(--card-w));
+}
+.knockout-whist-hand .card:first-child {
+  margin-left: 0;
+}
+
+/* A side seat's name is part of the HUD: over its hand and over anything that flies. */
+.stage .kit--4.knockout-whist-table .knockout-whist-label {
+  z-index: var(--z-hud);
+}
+
+/* *Dog's Life*, on the seat's one card: a point its chip is centred on. No translate, which would make it a layer. */
+.knockout-whist-dog {
+  position: absolute;
+  left: 50%;
+  bottom: calc(var(--back-across-h) / 2);
+  pointer-events: none;
+}
+/* A side seat's lies along the top edge of its card, clear of the pack aside, from the card's outer end in: the chip is wider than the card, so
+   centred it would run off a phone, and level with the card it would meet *Pass* (rule 7). */
+.knockout-whist-dog:is(.knockout-whist-dog--left, .knockout-whist-dog--right) {
+  top: calc(var(--side-mid) - max(22px, var(--back-across-w) / 2 + 5px));
+  bottom: auto;
+}
+.knockout-whist-dog--left {
+  left: calc(50% - var(--back-across-h) / 2);
+}
+.knockout-whist-dog--right {
+  left: calc(50% + var(--back-across-h) / 2);
+}
+.knockout-whist-dog--left > .kit-tallies {
+  left: 0;
+  translate: 0 -50%;
+}
+.knockout-whist-dog--right > .kit-tallies {
+  left: auto;
+  right: 0;
+  translate: 0 -50%;
+}
+/* In a column, on the one back, whose top always shows above it: a small phone's is no taller than the chip. */
+.knockout-whist-dog--column {
+  bottom: auto;
+  top: calc(var(--name2-h) + 4px + max(var(--ob-h) / 2, 12px + var(--dog-h) / 2));
+}
+.knockout-whist-table .kit5__col {
+  --dog-h: 20px;
+}
+/* The Dealer's puck keeps clear under it. */
+.kit5__col:has(> .knockout-whist-dog) .kit5__puck {
+  translate: 0 max(-3px - var(--card-w) * 0.23, 9px + var(--dog-h) - var(--backs5-h));
+}
+/* Six on a narrow phone: a column is narrower than the words, so they take two lines. */
+@container (max-width: 385px) {
+  .knockout-whist-table.kit--of-6 .kit5__col {
+    --dog-h: 32px;
+  }
+  .kit--of-6 .knockout-whist-dog--column .trumpchip {
+    height: var(--dog-h);
+    width: min-content;
+    line-height: 1.05;
+    text-align: center;
+    white-space: normal;
+  }
+}
+/* On your own, clear of the index. */
+.knockout-whist-dog--bottom {
+  bottom: calc(var(--card-h) * 0.3);
+}
+/* Why it is theirs to name trump keeps between the side seats' chips, on two lines where it must. */
+.knockout-whist-table .kit-phase {
+  max-width: calc(var(--card-w) * 2.4);
+}
+/* The pack of a Dealer with a chip in front of them lies beside it. */
+.knockout-whist-says:is(.kit4__place--top, .kit4__place--bottom) > .kit-pack {
+  translate: calc(-50% - var(--card-w) * 1.1) -50%;
+}
+.knockout-whist-says.kit4__place--left > .kit-pack {
+  left: calc(50% + var(--card-w) * 1.15);
+}
+.knockout-whist-says.kit4__place--right > .kit-pack {
+  left: calc(50% - var(--card-w) * 1.15);
+}
+
+/* What is left of the pack, once dealt: past the middle's bottom-right corner, under the right-hand seat's cards (at most
+   seven, so they end 3.5 card widths down), clear of your pile and, its edges and all, of the action row below. Held all
+   game. As at Oh Sh*t, a fixed size: the smallest on which the 20px chip lies across the turned card's body with its
+   index clear above. */
+.knockout-whist-aside {
+  --up-h: 66px;
+  --up-w: calc(var(--up-h) / 1.4);
+  position: absolute;
+  width: var(--up-w);
+  height: var(--up-h);
+  right: calc(var(--card-w) * -0.6);
+  bottom: 14px;
+}
+.knockout-whist-aside__pack {
+  --card-w: var(--up-w);
+  --card-h: var(--up-h);
+  width: 100%;
+  height: 100%;
+}
+.knockout-whist-aside__pack .kit-pack {
+  width: 100%;
+  height: 100%;
+  --edge-step: calc(var(--up-w) * 0.021);
+}
+.knockout-whist-aside .stock__faceup .card {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.knockout-whist-trump {
+  position: absolute;
+  bottom: 7px;
+  left: 50%;
+  height: 20px;
+  translate: -50% 0;
+  display: flex;
+  align-items: center;
+  pointer-events: none;
+}
+
+/* On a dog's life: play the card, or pass and keep it. */
+.knockout-whist-knock {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.6rem;
+}
+.knockout-whist-knock .btn {
+  min-height: 2.75rem;
+  white-space: nowrap;
+}
+
+/* Out, with only AIs still in: the way back to the table, in the middle, and *Deal* beside it, in a game begun when whoever was out still dealt. */
+.knockout-whist-leave {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: 0.6rem;
+  width: 100%;
+}
+.knockout-whist-leave > div {
+  justify-self: end;
+}
+.knockout-whist-leave .btn {
+  min-height: 2.75rem;
+  white-space: nowrap;
+}
+
+/* The log's sheet: a hand's cards and trump, then each seat's tricks. */
+.knockout-whist-sheet {
+  grid-template-columns: 2.6rem repeat(var(--cols), minmax(0, 1fr));
+}
+.knockout-whist-sheet__n {
+  display: flex;
+  gap: 0.35rem;
+}
+.knockout-whist-sheet__trump {
+  width: 1rem;
+}
+.knockout-whist-sheet__out .scoresheet__total {
+  color: var(--text-dim);
+  font-weight: 400;
+}

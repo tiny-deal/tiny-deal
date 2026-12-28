@@ -1,0 +1,73 @@
+/* SPDX-License-Identifier: AGPL-3.0-or-later */
+/* -------------------------------------------------------------------------
+   tiny-deal · Spades's own pieces. The table is the kit's four seats
+   (src/ui/styles/kit.css); what only Spades has lives here, every class
+   beginning `spades-` (CLAUDE.md, rule 8). Loaded with the game's own chunk.
+   ------------------------------------------------------------------------- */
+
+/* Legibility floor for the 13-card fan (rule 6): each card's sliver clears its index. */
+.spades-hand {
+  min-width: calc(var(--card-w) * 5 + 40px);
+}
+.spades-hand .card {
+  margin-left: calc(min(var(--hand-step), (100% - var(--card-w)) / 12) - var(--card-w));
+}
+.spades-hand .card:first-child {
+  margin-left: 0;
+}
+/* A side seat's name is part of the HUD: over its hand and over anything that flies. */
+.stage .kit--4.spades-table .spades-label {
+  z-index: var(--z-hud);
+}
+
+/* Whether spades are broken, at every size: level with your pile, below the card you play and clear of every name,
+   ending short of your pile and its widest chip ("10 / 11"), so the longer word grows out to the left. */
+.spades-broken {
+  position: absolute;
+  top: calc(var(--card-w) * 4.94 - 10px);
+  right: calc(100% - min(var(--card-w) * 2.34 - 1.75rem, var(--card-w) * 1.72) + 4px);
+  height: 20px;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  white-space: nowrap;
+  z-index: var(--z-hud);
+  pointer-events: none;
+}
+.spades-broken--not {
+  opacity: 0.75;
+}
+
+/* The label keeps between the side seats' bids. */
+.spades-table .kit-phase {
+  max-width: calc(var(--card-w) * 2.8);
+}
+
+/* Fourteen bids. On a phone two rows of seven, each a finger wide: the lower lies in the action row and the upper rises
+   over your place, empty while you bid. Where there is room, one row. */
+.spades-table .kit__actions {
+  position: relative;
+}
+.spades-bids {
+  position: absolute;
+  bottom: 0;
+  left: 50%;
+  translate: -50% 0;
+  width: min(100%, 25rem);
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 4px;
+}
+@container (min-width: 680px) {
+  .spades-bids {
+    width: min(100%, 46rem);
+    grid-template-columns: repeat(14, minmax(0, 1fr));
+  }
+}
+.kit .kit__actions .spades-bids__n {
+  min-width: 0;
+  min-height: 44px;
+  padding: 0;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}

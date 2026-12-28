@@ -1,0 +1,496 @@
+/* SPDX-License-Identifier: AGPL-3.0-or-later */
+/* tiny-deal · Cards: the faces and backs, and the states a card can be in: playable, lifted, queued as a premove,
+   dimmed, or standing in for a flight. */
+
+/* The jumbo-index face (docs/design.md → Cards; the numbers are in docs/design-assets/README.md). Every card is a
+   size container, so its face is drawn in its own widths (cqw) and reads the same at every size: the hand, the
+   table, a mini at a side seat, a card in flight. */
+.card {
+  position: relative;
+  container-type: inline-size;
+  width: var(--card-w);
+  height: var(--card-h);
+  /* 7% of the width, round: a real card's corner. */
+  border-radius: 7% / 5%;
+  background: linear-gradient(160deg, #fffdf8, #f3f0e8);
+  border: 0;
+  box-shadow: var(--elev-1);
+  padding: 0;
+  cursor: default;
+  flex: none;
+  user-select: none;
+  display: block;
+  text-align: left;
+}
+.card--red {
+  color: var(--card-red);
+}
+.card--black {
+  color: var(--card-black);
+}
+.card__corner {
+  position: absolute;
+  top: 4cqw;
+  left: 4cqw;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  line-height: 0.9;
+}
+.card__rank {
+  font-size: 44cqw;
+  font-weight: 700;
+  font-stretch: 80%;
+  letter-spacing: -0.03em;
+}
+.card__rank--ten {
+  font-stretch: 75%;
+  letter-spacing: -0.1em;
+  margin-left: -0.04em;
+}
+
+/* The suits are the drawn shapes of the Whimsy Suits font (base.css). */
+.card__suit {
+  font-size: 42cqw;
+  line-height: 0.72;
+}
+.card__pip {
+  position: absolute;
+  right: 6cqw;
+  bottom: 1cqw;
+  font-size: 60cqw;
+  line-height: 1;
+}
+.card--mini .card__pip {
+  display: none;
+}
+.card--playable {
+  cursor: pointer;
+}
+
+/* In a hand, each card owns exactly the sliver of it you can see, and lifting never changes that: no stacking
+   change on hover (a raised card covered its right-hand neighbour, so the hover stuck to a card just picked and
+   the next one was hard to reach), and a lifted card reaches back down to where its foot was, so the card beneath
+   doesn't show through the gap. */
+.card--playable::after {
+  content: '';
+  position: absolute;
+  top: 100%;
+  left: 0;
+  right: 0;
+  height: var(--lift, 0px);
+}
+
+@media (hover: hover) {
+  /* A card rises by its shadow, not by a ring (docs/design.md → Realism). */
+  .card--playable:hover {
+    --lift: 18px;
+    transform: translateY(calc(-1 * var(--lift)));
+    box-shadow: var(--elev-2);
+  }
+}
+
+.card--playable:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.card--selected,
+.card--selected.card--playable:hover {
+  /* Lift only: no scale, no stacking change, so neighbours keep their tap area. */
+  --lift: 18px;
+  transform: translateY(calc(-1 * var(--lift)));
+  /* Lifted, and yours: the one card that carries the accent. */
+  box-shadow: 0 0 0 1.5px var(--accent), var(--elev-2);
+}
+
+/* A premove: lifted and ringed in grey until the turn comes round. */
+.card--premove,
+.card--premove.card--playable:hover {
+  --lift: 18px;
+  transform: translateY(calc(-1 * var(--lift)));
+  box-shadow: 0 0 0 1.5px var(--on-surface-dim), var(--elev-2);
+}
+
+/* Card backs (docs/design.md → Card backs): a real card's white margin, then warm-white printing over the ink.
+   Five designs, each with its own rhythm: Rosette, Lattice (the default), Diamond, Framed (a four-suit emblem in a
+   double rule) and Solid. Artwork coordinates: 90 × 130, the printed area of a 100 × 140 card after its 5-unit
+   margin. The table's back is `:root[data-back]`; a back drawn as a choice (the look sheet) is `.back--x`, which
+   outranks it. */
+:root {
+  /* ROSETTE A two-ended, eight-petal engraving. Broad outer wheels establish the silhouette at small sizes;
+     leaves, seeds and hairlines reward a closer look. The ornament extends into the corners so a sliver of a
+     fanned card still looks printed. */
+  --back-art-rosette: url("data:image/svg+xml,\
+<svg xmlns='http://www.w3.org/2000/svg' width='90' height='130' viewBox='0 0 90 130' preserveAspectRatio='none'>\
+<defs>\
+  <g id='petal'>\
+    <path d='M0 -6.5 C-5.8 -11 -6.2 -17.5 0 -22 C6.2 -17.5 5.8 -11 0 -6.5Z' fill='none' stroke='%23fbf7ec' stroke-width='1.65' stroke-opacity='.85'/>\
+    <path d='M0 -10 Q-1.8 -14.5 0 -18.5 Q1.8 -14.5 0 -10Z' fill='%23fbf7ec' fill-opacity='.45'/>\
+  </g>\
+  <g id='quarter'>\
+    <use href='%23petal'/>\
+    <use href='%23petal' transform='rotate(45)'/>\
+  </g>\
+  <g id='flower'>\
+    <circle r='25.5' fill='none' stroke='%23fbf7ec' stroke-width='1.9' stroke-opacity='.86'/>\
+    <use href='%23quarter'/>\
+    <use href='%23quarter' transform='rotate(90)'/>\
+    <use href='%23quarter' transform='rotate(180)'/>\
+    <use href='%23quarter' transform='rotate(270)'/>\
+    <circle r='5.2' fill='none' stroke='%23fbf7ec' stroke-width='1.5' stroke-opacity='.87'/>\
+    <path d='M0 -3.5 L2.7 0 0 3.5 -2.7 0Z' fill='%23fbf7ec' fill-opacity='.95'/>\
+  </g>\
+  <g id='corner'>\
+    <path d='M8 8 Q17 6 25 9 Q17 13 8 8Z M8 8 Q6 17 9 25 Q13 17 8 8Z M12 12 Q20 12 20 20 Q12 20 12 12Z' fill='%23fbf7ec' fill-opacity='.6'/>\
+  </g>\
+  <g id='end'>\
+    <use href='%23flower' transform='translate(45 35)'/>\
+    <use href='%23corner'/>\
+    <use href='%23corner' transform='translate(90 0) scale(-1 1)'/>\
+  </g>\
+  <g id='leaf'>\
+    <path d='M7 65 Q16 56.5 30 65 Q16 73.5 7 65Z' fill='none' stroke='%23fbf7ec' stroke-width='1.5' stroke-opacity='.8'/>\
+    <path d='M11 65 Q16 61 23 65 Q16 69 11 65Z' fill='%23fbf7ec' fill-opacity='.68'/>\
+  </g>\
+</defs>\
+<rect x='3.2' y='3.2' width='83.6' height='123.6' rx='2.8' fill='none' stroke='%23fbf7ec' stroke-width='1.6' stroke-opacity='.78'/>\
+<use href='%23end'/>\
+<use href='%23end' transform='rotate(180 45 65)'/>\
+<path d='M33 65 Q41 64 45 61 Q49 64 57 65 Q49 66 45 69 Q41 66 33 65Z' fill='%23fbf7ec' fill-opacity='.85'/>\
+</svg>");
+  /* DIAMOND A traditional foulard repeat, not a second lattice. Large translucent lozenges alternate with small,
+     brighter ones. Complete motifs at the edges avoid clipped or hairline-dependent pattern seams. */
+  --back-art-diamond: url("data:image/svg+xml,\
+<svg xmlns='http://www.w3.org/2000/svg' width='90' height='130' viewBox='0 0 90 130' preserveAspectRatio='none'>\
+<defs>\
+  <g id='large' fill='%23fbf7ec' fill-rule='evenodd'>\
+    <path d='M0 -11 L9 0 0 11 -9 0Z M0 -4 L3.2 0 0 4 -3.2 0Z' fill-opacity='.38'/>\
+  </g>\
+  <g id='row'>\
+    <use href='%23large' x='15'/>\
+    <use href='%23large' x='45'/>\
+    <use href='%23large' x='75'/>\
+  </g>\
+  <g id='small' fill='%23fbf7ec' fill-opacity='.78'>\
+    <path d='M30 -5.5 L34 0 30 5.5 26 0Z M60 -5.5 L64 0 60 5.5 56 0Z'/>\
+  </g>\
+</defs>\
+<use href='%23row' y='13'/>\
+<use href='%23row' y='39'/>\
+<use href='%23row' y='65'/>\
+<use href='%23row' y='91'/>\
+<use href='%23row' y='117'/>\
+</svg>");
+  /* FRAMED A club-room deck: generous uninterrupted ink, a fine outer rule, an inset rule with relieved corners,
+     and two opposing clubs. No lettering, crest, crown or implied rank. */
+  --back-art-framed: url("data:image/svg+xml,\
+<svg xmlns='http://www.w3.org/2000/svg' width='90' height='130' viewBox='0 0 90 130' preserveAspectRatio='none'>\
+<defs>\
+  <g id='club' fill='%23fbf7ec' fill-opacity='.91'>\
+    <path d='M45 27 C40.4 27 37.2 30.3 37.2 34.4 C37.2 36.6 38.2 38.4 39.8 40.1 C38.2 39.1 36.8 38.6 35.1 38.6 C30.8 38.6 27.8 41.8 27.8 46 C27.8 50.2 31.1 53.2 35.3 53.2 C39.2 53.2 42 50.5 43.1 47.4 C43 51.8 41.6 55.1 38.6 57.5 L51.4 57.5 C48.4 55.1 47 51.8 46.9 47.4 C48 50.5 50.8 53.2 54.7 53.2 C58.9 53.2 62.2 50.2 62.2 46 C62.2 41.8 59.2 38.6 54.9 38.6 C53.2 38.6 51.8 39.1 50.2 40.1 C51.8 38.4 52.8 36.6 52.8 34.4 C52.8 30.3 49.6 27 45 27Z'/>\
+  </g>\
+  <g id='corner' fill='%23fbf7ec' fill-opacity='.78'>\
+    <circle cx='8.7' cy='8.7' r='1.65'/>\
+  </g>\
+</defs>\
+<rect x='3.8' y='3.8' width='82.4' height='122.4' rx='2.2' fill='none' stroke='%23fbf7ec' stroke-width='1.8' stroke-opacity='.83'/>\
+<path d='M17 9 H73 A8 8 0 0 0 81 17 V113 A8 8 0 0 0 73 121 H17 A8 8 0 0 0 9 113 V17 A8 8 0 0 0 17 9Z' fill='none' stroke='%23fbf7ec' stroke-width='1.15' stroke-opacity='.65'/>\
+<use href='%23corner'/>\
+<use href='%23corner' transform='translate(90 0) scale(-1 1)'/>\
+<use href='%23corner' transform='translate(0 130) scale(1 -1)'/>\
+<use href='%23corner' transform='rotate(180 45 65)'/>\
+</svg>");
+}
+.card--back {
+  background: #fbf9f4;
+}
+.card--back::before {
+  content: '';
+  position: absolute;
+  inset: 5cqw;
+  border-radius: 3.5cqw;
+  background: var(--card-back) center / 100% 100% no-repeat;
+}
+:root:where([data-back='rosette']) .card--back::before,
+:root .card--back.back--rosette::before {
+  background-image: var(--back-art-rosette);
+}
+
+/* Soft shoulders on each thread avoid hard subpixel edges; the pitch has a floor so a small card never turns to
+   noise. */
+:root:where([data-back='lattice'], :not([data-back])) .card--back::before,
+:root .card--back.back--lattice::before {
+  --back-pitch: max(4.2px, 8.5cqw);
+  --back-thread: max(1px, 1.45cqw);
+  --back-mesh-ink: rgba(251, 247, 236, 0.34);
+  --back-mesh-stops:
+    transparent 0,
+    var(--back-mesh-ink) 0.45px,
+    var(--back-mesh-ink) var(--back-thread),
+    transparent calc(var(--back-thread) + 0.45px),
+    transparent var(--back-pitch);
+  background-image:
+    repeating-linear-gradient(45deg, var(--back-mesh-stops)),
+    repeating-linear-gradient(-45deg, var(--back-mesh-stops));
+}
+:root:where([data-back='diamond']) .card--back::before,
+:root .card--back.back--diamond::before {
+  background-image: var(--back-art-diamond);
+}
+
+/* The centre is a four-suit emblem. */
+:root:where([data-back='framed']) .card--back::before,
+:root .card--back.back--framed::before {
+  background-image: url('../assets/back-emblem.svg'), var(--back-art-framed);
+  background-position: center, center;
+  background-size: 62cqw auto, 100% 100%;
+  background-repeat: no-repeat, no-repeat;
+}
+:root:where([data-back='solid']) .card--back::before,
+:root .card--back.back--solid::before {
+  background-image: none;
+}
+
+/* A back named on the card itself (the Look swatches) is drawn as itself whatever the table's back is: Framed's
+   two-layer sizing would otherwise shrink the other swatches to its emblem's size. */
+:root .card--back:is(.back--rosette, .back--lattice, .back--diamond, .back--solid)::before {
+  background-position: center;
+  background-size: 100% 100%;
+  background-repeat: no-repeat;
+}
+:root[data-ink='red'] {
+  --card-back: #b0242d;
+}
+:root[data-ink='green'] {
+  /* Emerald: on green baize, the deeper greens read as holes in the felt. */
+  --card-back: #127556;
+}
+:root[data-ink='black'] {
+  /* A warm near-black: pure black reads as a hole in the table. */
+  --card-back: #1c1b1a;
+}
+
+/* Four-colour: the same shapes, diamonds blue and clubs green. A colour change only. */
+:root[data-colours='four'] .card--D {
+  color: var(--card-blue);
+}
+:root[data-colours='four'] .card--C {
+  color: var(--card-green);
+}
+
+/* Euchre in four colours: the left bower keeps its own suit's shape but takes trump's colour, the suit it plays as
+   this hand. EuchreTable sets data-bower to trump while a hand has one; cards only, so a flying card matches the
+   one it lands as, and the log keeps each card's own. */
+:root[data-colours='four'][data-bower='S'] .card[data-card='JC'] {
+  color: var(--card-black);
+}
+:root[data-colours='four'][data-bower='C'] .card[data-card='JS'] {
+  color: var(--card-green);
+}
+:root[data-colours='four'][data-bower='H'] .card[data-card='JD'] {
+  color: var(--card-red);
+}
+:root[data-colours='four'][data-bower='D'] .card[data-card='JH'] {
+  color: var(--card-blue);
+}
+
+/* The second index, turned in the opposite corner: Classic only. */
+.card__corner--br {
+  display: none;
+}
+
+/* The Classic face: a traditional indexed deck. The printed artwork is drawn in the card's own coordinate system;
+   it never affects the card's dimensions, overlap, hit testing or flight geometry. The Jumbo face is everything
+   above. */
+:root[data-face='classic'] .card:not(.card--mini) {
+  --classic-art-display: block;
+}
+
+/* Two levels in a hand: every card sits in the fan, the unplayable ones shaded, and only the card you are choosing
+   (to play, pass or bid) comes up, gliding there rather than snapping. Pointing at a card on a laptop lifts it to
+   that same height, so choosing it adds the ring and no second jump. */
+.hand .card {
+  transition: transform 160ms cubic-bezier(0.3, 0.8, 0.3, 1), box-shadow 160ms ease;
+}
+
+/* The large pip belongs to Jumbo. Classic has an actual arrangement of pips or a two-way court illustration. */
+:root[data-face='classic'] .card__pip {
+  display: none;
+}
+:root[data-face='classic'] .card__classic-art {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  user-select: none;
+  color: inherit;
+  font-family: var(--font);
+  font-weight: 400;
+  font-style: normal;
+  line-height: 1;
+  letter-spacing: normal;
+  text-align: center;
+}
+
+/* Reserve a 19%-wide index column, centred 12% in from the edge. The column has a definite width rather than
+   taking its width from the rank, so a 3, an A and a 10 share exactly the same centre. This is the most important
+   part of the face in a long overlapping hand. */
+:root[data-face='classic'] .card:not(.card--mini) .card__corner {
+  position: absolute;
+  top: 5.5cqw;
+  left: 2.5cqw;
+  right: auto;
+  bottom: auto;
+  width: 19cqw;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  line-height: 0.9;
+  text-align: center;
+  white-space: nowrap;
+  pointer-events: none;
+}
+:root[data-face='classic'] .card:not(.card--mini) .card__rank {
+  display: block;
+  font-size: 25cqw;
+  font-weight: 700;
+  font-stretch: 80%;
+  line-height: 0.9;
+  letter-spacing: -0.03em;
+}
+
+/* The one two-character rank is cut narrower, as on a printed deck. */
+:root[data-face='classic'] .card:not(.card--mini) .card__rank--ten {
+  font-stretch: 75%;
+  letter-spacing: -0.1em;
+  margin-left: -0.04em;
+}
+:root[data-face='classic'] .card:not(.card--mini) .card__suit {
+  display: block;
+  font-size: 24cqw;
+  font-weight: 400;
+  line-height: 0.72;
+  margin-top: 1cqw;
+}
+:root[data-face='classic'] .card:not(.card--mini) .card__corner--br {
+  top: auto;
+  left: auto;
+  right: 2.5cqw;
+  bottom: 5.5cqw;
+  rotate: 180deg;
+  transform-origin: center;
+}
+
+/* Each spot is positioned by its optical centre, not its text baseline. Whimsy Suits supplies the same shapes used
+   by the corner indices. Coordinates come from CardView.tsx's 100 × 140 printing grid. */
+:root[data-face='classic'] .card__spot {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  width: 30cqw;
+  height: 30cqw;
+  font-family: var(--font);
+  font-size: 30cqw;
+  font-weight: 400;
+  font-style: normal;
+  line-height: 1;
+  letter-spacing: normal;
+  color: inherit;
+  transform: translate(-50%, -50%);
+  transform-origin: center;
+  pointer-events: none;
+  user-select: none;
+}
+
+/* The lower half of a conventional pip layout reads from the other end. */
+:root[data-face='classic'] .card__spot--inverted {
+  transform: translate(-50%, -50%) rotate(180deg);
+}
+
+/* Aces get a single generous central pip. The spade is a little more emphatic, without introducing a logo, a label
+   or a third illustration style. */
+:root[data-face='classic'] .card__spot--ace {
+  left: 50%;
+  top: 50%;
+  width: 76cqw;
+  height: 76cqw;
+  font-size: 76cqw;
+}
+:root[data-face='classic'] .card__spot--spade-ace {
+  width: 88cqw;
+  height: 88cqw;
+  font-size: 88cqw;
+}
+
+/* The 80 × 176 illustration is printed at 54% of the card's width. Width: 54cqw Height: 54 × 176 / 80 = 118.8cqw
+   Centre it within the 100 × 140 card: x = 23, y = 10.6. The picture frame clears the two corner index columns. No
+   border radius inside the art: this is a printed keyline, not a second card. */
+:root[data-face='classic'] .card__court {
+  position: absolute;
+  display: block;
+  left: 23cqw;
+  top: 10.6cqw;
+  width: 54cqw;
+  height: 118.8cqw;
+  color: inherit;
+  overflow: hidden;
+  pointer-events: none;
+  user-select: none;
+}
+
+/* At roughly 28px wide, the index is the useful part. Don't turn the miniature into a patch of illegible
+   engraving. CardView also skips constructing the artwork for this size. */
+:root[data-face='classic'] .card--mini .card__classic-art,
+:root[data-face='classic'] .card--mini .card__corner--br,
+:root[data-face='classic'] .card--mini .card__pip {
+  display: none;
+}
+.card--mini {
+  width: var(--mini-w);
+  height: var(--mini-h);
+}
+
+/* Cards are paper in every state: an unavailable card is shaded, never see-through. */
+.card--dimmed {
+  opacity: 1;
+  filter: none;
+}
+.card--dimmed::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: var(--shade);
+  pointer-events: none;
+}
+.trumpchip {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  height: 20px;
+  padding: 0 8px 0 6px;
+  background: var(--card-face);
+  color: var(--card-black);
+  font-size: 0.75rem;
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+}
+.trumpchip--none {
+  padding-left: 8px;
+}
+.trumpchip__suit {
+  font-size: 1rem;
+}
+.trumpchip--H .trumpchip__suit,
+.trumpchip--D .trumpchip__suit {
+  color: var(--card-red);
+}
+
+/* Four colours: the chip's suit takes the cards' blue diamonds and green clubs. */
+:root[data-colours='four'] .trumpchip--D .trumpchip__suit {
+  color: var(--card-blue);
+}
+:root[data-colours='four'] .trumpchip--C .trumpchip__suit {
+  color: var(--card-green);
+}

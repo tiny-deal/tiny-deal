@@ -1,0 +1,63 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+/**
+ * Oh Sh*t's cues (plan 22, turn 2). A DRAFT in Claude's words from docs/rules-oh-sht.md, for the owner to rewrite and
+ * sign off. Most specific first: the first that fires is the one shown.
+ */
+import { SUIT_SYMBOL, suitOf, type Suit } from '../../engine/cards';
+import { legalBidsFromView, type OhShtView } from '../../engine/ohSht';
+import type { Cue } from './cue';
+
+export interface OhShtSeen {
+  /** Your seat's view (seat 0). */
+  view: OhShtView;
+  /** You may act now: bid or play. */
+  yourTurn: boolean;
+}
+
+const bidding = (s: OhShtSeen) => s.yourTurn && s.view.phase === 'bid';
+const playing = (s: OhShtSeen) => s.yourTurn && s.view.phase === 'play';
+const led = (s: OhShtSeen): Suit | null => (s.view.trick.length > 0 ? suitOf(s.view.trick[0]!.card) : null);
+const holds = (s: OhShtSeen, suit: Suit) => s.view.hand.some((c) => suitOf(c) === suit);
+/** The bid the stuck Dealer may not say, if any. */
+const barred = (s: OhShtSeen) => {
+  const legal = legalBidsFromView(s.view);
+  return Array.from({ length: s.view.size + 1 }, (_, b) => b).find((b) => !legal.includes(b)) ?? null;
+};
+const mine = (s: OhShtSeen) => s.view.bids[0] ?? 0;
+const need = (s: OhShtSeen) => mine(s) - s.view.tricksWon[0];
+
+export const OH_SHT_CUES: readonly Cue<OhShtSeen>[] = [
+  {
+    id: 'os.stuck',
+    level: 'remind',
+    when: (s) => bidding(s) && s.view.dealer === 0 && barred(s) !== null,
+    say: (s) => `As Dealer you bid last, and not ${barred(s)}: the bids may not add up to ${s.view.size}.`,
+  },
+  {
+    id: 'os.bid',
+    level: 'teach',
+    when: bidding,
+    say: (s) => `Bid the tricks you’ll take, 0 to ${s.view.size}. Take exactly that: 10 points plus your bid.`,
+  },
+  {
+    id: 'os.void',
+    level: 'remind',
+    when: (s) => playing(s) && led(s) !== null && !holds(s, led(s)!),
+    say: (s) => `No ${SUIT_SYMBOL[led(s)!]}: play anything. A ${SUIT_SYMBOL[s.view.trump]} would take it.`,
+  },
+  {
+    id: 'os.follow',
+    level: 'remind',
+    when: (s) => playing(s) && led(s) !== null,
+    say: (s) => `Follow suit: play a ${SUIT_SYMBOL[led(s)!]}.`,
+  },
+  {
+    id: 'os.lead',
+    level: 'teach',
+    when: (s) => playing(s) && s.view.trick.length === 0,
+    say: (s) =>
+      need(s) > 0
+        ? `You bid ${mine(s)}: take exactly ${need(s)} more. ${SUIT_SYMBOL[s.view.trump]} is trump. Lead any card.`
+        : `You have the ${mine(s)} you bid: take no more. ${SUIT_SYMBOL[s.view.trump]} is trump. Lead any card.`,
+  },
+];

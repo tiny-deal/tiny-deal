@@ -1,0 +1,342 @@
+/* SPDX-License-Identifier: AGPL-3.0-or-later */
+/* tiny-deal · What sits over the felt between games and beside it: votes and the draw, the questions and notices, and
+   confetti. */
+
+/* Votes are cards: one small back under its option per vote (flows.md). */
+.votes {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+.votes__card {
+  width: 0.55rem;
+  height: 0.78rem;
+  border-radius: 2px;
+  background: var(--card-back);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.35);
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+/* A dark panel lying on the felt writes in the page's ink, not the felt's. */
+.confirm,
+.disclosure__card,
+.drawn__card {
+  --text: var(--page-text);
+  --text-dim: var(--page-text-dim);
+  color: var(--text);
+}
+.confirm {
+  width: min(100%, 19rem);
+  padding: 14px;
+  border-radius: 10px;
+  background: var(--panel);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+}
+.confirm__question {
+  margin: 0;
+  font-weight: 600;
+}
+.confirm__row {
+  display: flex;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+/* A link to copy by hand (CopyLink.tsx): our own card, over the whole page, never the browser's prompt. */
+.copylink__backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  background: rgba(0, 0, 0, 0.45);
+  animation: fade-in 150ms ease-out;
+}
+.copylink {
+  width: min(100%, 22rem);
+}
+.copylink__field {
+  width: 100%;
+  margin-top: 10px;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--bg);
+  color: var(--page-text);
+  font: inherit;
+  font-size: 0.85rem;
+}
+
+/* The floor under everything else (ErrorBoundary.tsx): the whole page, not dropped onto a felt, since whatever
+   crashed may have taken the felt with it. */
+.crashed {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: var(--bg);
+}
+.crashed__card {
+  width: min(100%, 24rem);
+  padding: 20px;
+  border-radius: 10px;
+  background: var(--panel);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+  text-align: center;
+}
+.crashed__title {
+  margin: 0;
+  font-weight: 600;
+  font-size: 1.1rem;
+}
+.crashed__detail {
+  margin: 8px 0 16px;
+  color: var(--text-dim);
+}
+
+/* The disclosure notice (docs/records.md): a true modal over the whole page, mounted once outside any one game's
+   felt, so `position: fixed`. The dim covers the window; the card is centered on the felt, through a frame that
+   Disclosure.tsx lays over the felt's box (the whole window when there is no table). Above everything, including a
+   card mid-flight (motion.css's z-index: 50). */
+.disclosure__backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  background: rgba(0, 0, 0, 0.55);
+  animation: fade-in 150ms ease-out;
+}
+.disclosure__frame {
+  position: absolute;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+.disclosure__card {
+  width: min(100%, 23rem);
+  max-height: 100%;
+  overflow-y: auto;
+  box-sizing: border-box;
+  padding: 16px 18px;
+  border-radius: 10px;
+  background: var(--panel);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+  text-align: left;
+}
+.disclosure__title {
+  margin: 0 0 8px;
+  font-size: 0.95rem;
+  font-weight: 600;
+}
+.disclosure__list {
+  margin: 0;
+  padding-left: 1rem;
+  /* Small print, still easy to read: a disclosure, not a page (the owner, 2026-12-28). */
+  font-size: 0.8125rem;
+  line-height: 1.4;
+}
+.disclosure__list li + li {
+  margin-top: 4px;
+}
+.disclosure__aside {
+  margin: 10px 0 0;
+  font-size: 0.75rem;
+  color: var(--text-dim);
+}
+
+/* One button, centred under the text. */
+.disclosure__row {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 12px;
+}
+.about__wordmark .cardtext {
+  display: inline-block;
+  margin: 0 0.12em;
+  font-size: 0.6em;
+  vertical-align: 0.12em;
+}
+
+/* A split vote, settled: over the new table for a moment. Fixed, not in any flow, and gone after a few seconds or
+   a tap. */
+.drawn {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: rgba(0, 0, 0, 0.4);
+  animation: fade-in 200ms ease-out;
+  cursor: pointer;
+}
+.drawn__card {
+  width: min(100%, 20rem);
+  padding: 18px 20px 16px;
+  border-radius: 12px;
+  background: var(--panel);
+  box-shadow: 0 12px 36px rgba(0, 0, 0, 0.5);
+  text-align: center;
+}
+.drawn__title {
+  margin: 0;
+  font-size: 0.85rem;
+  color: var(--text-dim);
+}
+.drawn__winner {
+  margin: 2px 0 12px;
+  font-size: 1.6rem;
+  font-weight: 700;
+  color: var(--text);
+}
+.drawn__options {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.drawn__option {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto 3.5rem;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 10px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  color: var(--text-dim);
+  text-align: left;
+}
+.drawn__option--won {
+  border-color: var(--chosen-line);
+  background: var(--chosen);
+  color: var(--text);
+  font-weight: 600;
+}
+.drawn__odds {
+  font-size: 0.75rem;
+  text-align: right;
+  color: var(--text-dim);
+}
+.drawn__chance {
+  margin: 10px 0 0;
+  font-size: 0.8rem;
+  color: var(--text-dim);
+}
+
+/* The votes land face down, one after another; once they are all down, the drawn option turns up. */
+.drawn__vote {
+  animation: vote-land 320ms cubic-bezier(0.18, 0.9, 0.22, 1) calc(var(--k) * 110ms + 200ms) both;
+}
+
+@keyframes vote-land {
+  from {
+    opacity: 0;
+    transform: translateY(-14px) rotate(-12deg) scale(1.3);
+  }
+}
+
+.drawn__winner,
+.drawn__odds,
+.drawn__chance {
+  animation: fade-in 260ms ease-out var(--land) both;
+}
+.drawn__option--won {
+  animation: drawn-won 360ms ease-out var(--land) both;
+}
+
+@keyframes drawn-won {
+  from {
+    border-color: var(--line);
+    background: transparent;
+    color: var(--text-dim);
+    font-weight: 400;
+  }
+}
+
+/* Ironic confetti: a thin handful in the table's own colours that falls once and then just lies on the felt, under
+   the stage, so never over a card, a name or a button. */
+.confetti {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+.confetti i {
+  position: absolute;
+  left: var(--x);
+  top: var(--y);
+  width: 6px;
+  height: 10px;
+  border-radius: 1px;
+  transform: rotate(var(--r));
+  box-shadow: 0 1px 1px rgba(0, 0, 0, 0.25);
+  animation: confetti-fall var(--d) cubic-bezier(0.35, 0.1, 0.6, 1) var(--w) both;
+}
+
+@keyframes confetti-fall {
+  0% {
+    top: -24px;
+    transform: rotate(0deg);
+  }
+  35% {
+    top: calc(var(--y) * 0.3);
+    transform: translateX(9px) rotate(calc(var(--r) * 0.4));
+  }
+  70% {
+    top: calc(var(--y) * 0.75);
+    transform: translateX(-7px) rotate(calc(var(--r) * 0.8));
+  }
+  100% {
+    top: var(--y);
+    transform: rotate(var(--r));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .confetti i {
+    animation: none;
+  }
+}
+
+.lookpreview .card {
+  flex: none;
+}
+.lookpreview .card + .card {
+  margin-left: calc(var(--card-w) * -0.45);
+}
+.lookpreview .card--back + .card:not(.card--back) {
+  margin-left: calc(var(--card-w) * 0.35);
+}
+.lookpreview .card:nth-child(3) {
+  rotate: -3deg;
+}
+.lookpreview .card:nth-child(4) {
+  rotate: 2deg;
+}
+.lookpreview .card:nth-child(6) {
+  rotate: -2deg;
+}
+.lookpreview .card:nth-child(7) {
+  rotate: 4deg;
+}
+
+/* The crash card's way out, beside Reload. */
+.crashed__home {
+  margin-left: 8px;
+  text-decoration: none;
+}

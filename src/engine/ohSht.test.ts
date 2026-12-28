@@ -1,0 +1,234 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+import { describe, expect, it } from 'vitest';
+import { suitOf, type Card } from './cards';
+import {
+  applyAction,
+  eldest,
+  forbiddenBid,
+  handSizes,
+  handPoints,
+  legalBids,
+  legalBidsFromView,
+  legalCards,
+  legalCardsFromView,
+  newOhShtGame,
+  next,
+  ohShtView,
+  replayOhSht,
+  seatsAt,
+  trickWinner,
+  voidsFromTricks,
+  type OhShtState,
+  type Seat,
+} from './ohSht';
+
+const SEATS = seatsAt(5);
+import { mulberry32 } from './rng';
+
+/** One random legal action (the next hand dealt between hands). */
+function step(s: OhShtState, rng: () => number): OhShtState {
+  if (s.phase === 'handOver') return applyAction(s, { type: 'next' });
+  if (s.phase === 'bid') {
+    const bids = legalBids(s, s.turn);
+    return applyAction(s, { type: 'bid', bid: bids[Math.floor(rng() * bids.length)]! });
+  }
+  const cards = legalCards(s, s.turn);
+  return applyAction(s, { type: 'play', card: cards[Math.floor(rng() * cards.length)]! });
+}
+
+function playOut(seed: number, dealer: Seat = 4): OhShtState[] {
+  const rng = mulberry32(seed * 7 + 1);
+  const out = [newOhShtGame(seed, dealer)];
+  while (out[out.length - 1]!.phase !== 'over') out.push(step(out[out.length - 1]!, rng));
+  return out;
+}
+
+/** The last hand, ten cards each, with `dealer` dealing it: the hands before played at random. */
+function tenCards(seed: number, dealer: Seat = 4): OhShtState {
+  const rng = mulberry32(seed * 7 + 3);
+  let s = newOhShtGame(seed, (((dealer - 9) % 5) + 5) % 5 as Seat);
+  while (s.handIndex < 9) s = step(s, rng);
+  return s;
+}
+
+describe('the hands', () => {
+  it('runs one card up to ten: ten hands', () => {
+    expect(handSizes(5)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+    expect(newOhShtGame(1).size).toBe(1);
+  });
+
+  it('deals each seat the hand size, one at a time from the left, and turns the next card for trump', () => {
+    const s = tenCards(42);
+    expect(s.size).toBe(10);
+    expect(s.dealer).toBe(4);
+    for (const seat of SEATS) expect(s.hands[seat].length).toBe(10);
+    const all = [...s.hands.flat(), s.trumpCard];
+    expect(new Set(all).size).toBe(51);
+    expect(s.phase).toBe('bid');
+  });
+
+  it('starts with the player to the Dealer’s left, bidding and then leading', () => {
+    const s = newOhShtGame(1, 2);
+    expect(s.turn).toBe(3);
+    expect(s.leader).toBe(3);
+    expect(eldest(4, 5)).toBe(0);
+  });
+});
+
+describe('bidding', () => {
+  it('goes clockwise from the Dealer’s left, the Dealer last', () => {
+    let s = newOhShtGame(5, 4);
+    const order: Seat[] = [];
+    while (s.phase === 'bid') {
+      order.push(s.turn);
+      s = applyAction(s, { type: 'bid', bid: 0 === forbiddenBid(s) ? 1 : 0 });
+    }
+    expect(order).toEqual([0, 1, 2, 3, 4]);
+    expect(s.phase).toBe('play');
+    expect(s.turn).toBe(0);
+  });
+
+  it('sticks the Dealer: the bid that would make the total the hand’s size is refused', () => {
+    let s = tenCards(7, 4);
+    for (const b of [2, 3, 1, 2]) s = applyAction(s, { type: 'bid', bid: b });
+    expect(s.turn).toBe(4);
+    expect(forbiddenBid(s)).toBe(2);
+    expect(legalBids(s, 4)).not.toContain(2);
+    expect(() => applyAction(s, { type: 'bid', bid: 2 })).toThrow('illegal bid');
+    expect(applyAction(s, { type: 'bid', bid: 0 }).phase).toBe('play');
+  });
+
+  it('leaves the Dealer free when the others already bid past the hand', () => {
+    let s = tenCards(7, 4);
+    for (const b of [4, 4, 3, 0]) s = applyAction(s, { type: 'bid', bid: b });
+    expect(forbiddenBid(s)).toBeNull();
+    expect(legalBids(s, 4)).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+  });
+
+  it('refuses a bid out of turn or above the hand size', () => {
+    const s = newOhShtGame(9, 4);
+    expect(legalBids(s, 3)).toEqual([]);
+    expect(() => applyAction(s, { type: 'bid', bid: 11 })).toThrow('illegal bid');
+    expect(() => applyAction(s, { type: 'bid', bid: -1 })).toThrow('illegal bid');
+  });
+});
+
+describe('play', () => {
+  it('must follow suit, and may play anything when void', () => {
+    const view = ohShtView(tenCards(3), 0);
+    expect(view.hand.length).toBe(10);
+    let s = tenCards(3, 4);
+    while (s.phase === 'bid') s = applyAction(s, { type: 'bid', bid: legalBids(s, s.turn)[0]! });
+    const lead = legalCards(s, 0)[0]!;
+    s = applyAction(s, { type: 'play', card: lead });
+    const hand = s.hands[1];
+    const follow = hand.filter((c) => suitOf(c) === suitOf(lead));
+    expect(legalCards(s, 1)).toEqual(follow.length > 0 ? follow : [...hand]);
+  });
+
+  it('gives the trick to the highest trump, or else the highest of the suit led', () => {
+    const plays = (cards: Card[]) => cards.map((card, i) => ({ seat: i as Seat, card }));
+    expect(trickWinner(plays(['KH', 'AH', '2S', 'QH', '3D']), 'S')).toBe(2);
+    expect(trickWinner(plays(['KH', 'AH', '2D', 'QH', '3D']), 'S')).toBe(1);
+    expect(trickWinner(plays(['5C', '2S', '3S', 'AC', 'KS']), 'S')).toBe(4);
+  });
+
+  it('lets the trick’s winner lead the next', () => {
+    const states = playOut(11);
+    for (let i = 1; i < states.length; i++) {
+      const [a, b] = [states[i - 1]!, states[i]!];
+      if (b.tricks.length === a.tricks.length + 1 && b.phase === 'play') expect(b.turn).toBe(b.tricks[b.tricks.length - 1]!.winner);
+    }
+  });
+});
+
+describe('scoring', () => {
+  it('scores ten plus the bid when made, nothing when missed', () => {
+    expect(handPoints(0, 0)).toBe(10);
+    expect(handPoints(3, 3)).toBe(13);
+    expect(handPoints(3, 2)).toBe(0);
+    expect(handPoints(0, 1)).toBe(0);
+  });
+});
+
+describe('whole games, played at random', () => {
+  const seeds = Array.from({ length: 60 }, (_, i) => i + 1);
+
+  it('hold every rule from first bid to last trick', () => {
+    for (const seed of seeds) {
+      const states = playOut(seed, (seed % 5) as Seat);
+      const end = states[states.length - 1]!;
+      expect(end.results.length).toBe(10);
+      for (const [i, r] of end.results.entries()) {
+        expect(r.size).toBe(handSizes(5)[i]);
+        // The Dealer is stuck: no hand's bids add up to its size.
+        expect(r.seats.reduce((t, x) => t + x.bid, 0)).not.toBe(r.size);
+        expect(r.seats.reduce((t, x) => t + x.tricks, 0)).toBe(r.size);
+        for (const x of r.seats) expect(x.points).toBe(handPoints(x.bid, x.tricks));
+        // The deal passes to the left.
+        if (i > 0) expect(r.dealer).toBe(next(end.results[i - 1]!.dealer, 5));
+      }
+      for (const s of SEATS) expect(end.score[s]).toBe(end.results.reduce((t, r) => t + r.seats[s]!.points, 0));
+      const top = Math.max(...end.score);
+      expect(end.winners).toEqual(SEATS.filter((s) => end.score[s] === top));
+      // A game is its seed, its first Dealer and its actions.
+      expect(replayOhSht(seed, (seed % 5) as Seat, end.actions)).toEqual(end);
+    }
+  });
+
+  it('keep every card in exactly one place', () => {
+    for (const seed of seeds.slice(0, 15)) {
+      for (const s of playOut(seed)) {
+        if (s.phase === 'over' || s.phase === 'handOver') continue;
+        const cards = [...s.hands.flat(), s.trumpCard, ...s.trick.map((p) => p.card), ...s.tricks.flatMap((t) => t.plays.map((p) => p.card))];
+        expect(new Set(cards).size).toBe(cards.length);
+        expect(cards.length).toBe(s.size * 5 + 1);
+      }
+    }
+  });
+
+  it('give each seat a view that agrees with the table', () => {
+    for (const s of playOut(23).filter((x) => x.phase === 'bid' || x.phase === 'play')) {
+      const v = ohShtView(s, s.turn);
+      expect(legalCardsFromView(v)).toEqual(legalCards(s, s.turn));
+      expect(legalBidsFromView(v)).toEqual(legalBids(s, s.turn));
+      // Unseen: everything but your hand, the turned trump and the cards played.
+      const played = s.tricks.length * 5 + s.trick.length;
+      expect(v.unseen.length).toBe(52 - v.hand.length - 1 - played);
+      for (const c of v.hand) expect(v.unseen).not.toContain(c);
+      expect(v.unseen).not.toContain(s.trumpCard);
+    }
+  });
+
+  it('know who showed out of a suit', () => {
+    for (const s of playOut(31).filter((x) => x.phase === 'play')) {
+      const voids = voidsFromTricks(s.tricks, s.trick, 5);
+      for (const seat of SEATS) for (const suit of voids[seat]) expect(s.hands[seat].some((c) => suitOf(c) === suit)).toBe(false);
+    }
+  });
+});
+
+describe.each([
+  [4, 10],
+  [6, 8],
+])('at a table of %i', (n, most) => {
+  it(`deals one card up to ${most}, a card always left to turn, and the deal goes all the way round`, () => {
+    const rng = mulberry32(n);
+    let s = newOhShtGame(77, undefined, { seats: n });
+    expect(s.dealer).toBe(n - 1);
+    while (s.phase !== 'over') {
+      if (s.phase === 'bid' && s.bids.every((b) => b === null)) {
+        const all = [...s.hands.flat(), s.trumpCard];
+        expect(s.hands.map((h) => h.length)).toEqual(seatsAt(n).map(() => s.size));
+        expect(new Set(all).size).toBe(n * s.size + 1);
+        expect(s.trumpCard).toBeDefined();
+      }
+      s = step(s, rng);
+    }
+    expect(s.results.map((r) => r.size)).toEqual(Array.from({ length: most }, (_, i) => i + 1));
+    expect(s.results.map((r) => r.dealer)).toEqual(Array.from({ length: most }, (_, i) => (n - 1 + i) % n));
+    for (const r of s.results) expect(r.seats.reduce((t, x) => t + x.tricks, 0)).toBe(r.size);
+    expect(s.tricks.every((t) => t.plays.length === n)).toBe(true);
+    expect(replayOhSht(77, (n - 1) as Seat, s.actions, { seats: n })).toEqual(s);
+  });
+});

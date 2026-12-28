@@ -1,0 +1,648 @@
+/* SPDX-License-Identifier: AGPL-3.0-or-later */
+/* tiny-deal · The sheets over the felt: the table's (TableSheet.tsx) and the gear's (Settings.tsx: Play, Look, More), and what fills
+   them. */
+
+/* The room's code, hidden until tapped (roomCode.ts). */
+.tablesheet__reveal {
+  background: none;
+  border: 0;
+  padding: 0 2px;
+  font: inherit;
+  color: var(--text);
+  letter-spacing: 0.08em;
+  cursor: pointer;
+  text-decoration: underline dotted;
+  text-underline-offset: 3px;
+}
+
+/* The table's sheet: what is being played and where, then its sections. */
+.tablesheet__head {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-bottom: 8px;
+}
+.tablesheet__head .hint {
+  margin: 0;
+}
+
+/* Who else is playing: each AI as the felt writes it, its name over its level. */
+.tablesheet__ais {
+  display: grid;
+  gap: 4px;
+  margin: 8px 0 16px;
+}
+.tablesheet__ai-row {
+  flex-wrap: wrap;
+  gap: 6px 18px;
+  display: block;
+}
+
+/* Your own vote to end is filled. */
+.tablesheet__end--on {
+  background: rgba(216, 80, 0, 0.25);
+}
+
+/* A place, not a form: who is here, as a short list of names; the invite, one full-width button; Home, a row you
+   go through; ending the game last, quiet, below a rule. Each section says what it is by itself. */
+.tablesheet {
+  display: flex;
+  flex-direction: column;
+}
+.tablesheet__ai {
+  display: flex;
+  flex-direction: row;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 44px;
+  align-content: center;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--line);
+  font: var(--type-body);
+  color: var(--page-text-dim);
+}
+.tablesheet__ai .tablesheet__ai-name {
+  order: -1;
+  font-weight: 600;
+  color: var(--page-strong);
+}
+.tablesheet__goto {
+  border-top: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+}
+.tablesheet__home {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  width: 100%;
+  min-height: 52px;
+  padding: 0 2px;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  font: var(--type-body);
+  font-weight: 600;
+  color: var(--page-strong);
+}
+.tablesheet__home::after {
+  content: '→' / '';
+  color: var(--page-text-dim);
+}
+.tablesheet__game {
+  padding-top: 20px !important;
+}
+.tablesheet__end:not(.tablesheet__end--arm) {
+  padding: 0 2px;
+  min-height: 44px;
+  border: 0;
+  background: none;
+  font: var(--type-body);
+  color: var(--page-text);
+  text-decoration: underline;
+  text-decoration-color: var(--line);
+  text-underline-offset: 4px;
+}
+
+/* Sheets slide up over the felt: the game log, and settings. */
+.sheet__backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.5);
+  /* Over a card mid-flight (motion.css, 50): a deal must not fly across your sheet. */
+  z-index: 60;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+.sheet {
+  width: 100%;
+  max-width: 1000px;
+  /* As tall as the content, up to most of the screen: a fixed cap would make a tall monitor scroll a sheet that
+     fits. */
+  max-height: 78dvh;
+  background: var(--panel);
+  border-radius: 12px 12px 0 0;
+  display: flex;
+  flex-direction: column;
+  animation: sheet-in 180ms ease-out;
+  padding-bottom: var(--inset-bottom);
+}
+
+@media (min-width: 900px) {
+  .sheet {
+    max-width: 560px;
+  }
+}
+
+@media (min-width: 900px) and (min-aspect-ratio: 5/4) {
+  .sheet.sheet--rail {
+    flex: 1 1 0;
+    min-height: 0;
+    width: 100%;
+    max-width: none;
+    max-height: none;
+    border-radius: 0;
+    background: var(--strip);
+    animation: none;
+  }
+}
+
+/* Player Settings, three small places: Play, Look, More as tabs that stay put while their page scrolls; each
+   setting named in sentence case with what it is set to beside it; every choice a 44px target. */
+.sheet:has(.td-prefs) {
+  height: min(86dvh, 46rem);
+}
+.sheet__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 14px 6px;
+  border-bottom: 1px solid var(--line);
+}
+
+@media (min-width: 900px) and (min-aspect-ratio: 5/4) {
+  .sheet--rail .sheet__head {
+    flex: none;
+    gap: 0.5rem;
+    padding: 1rem 0.875rem;
+  }
+}
+
+.sheet__body {
+  overflow-y: auto;
+  padding: 10px 14px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+@media (min-width: 900px) and (min-aspect-ratio: 5/4) {
+  .sheet--rail .sheet__body {
+    flex: 1;
+    min-height: 0;
+    overflow: auto;
+    overscroll-behavior: contain;
+  }
+}
+
+.sheet__section-title {
+  font-size: 0.78rem;
+  text-transform: uppercase;
+  color: var(--text-dim);
+  margin: 0 0 6px;
+  letter-spacing: 0.065em;
+}
+.sheet__title {
+  font: var(--type-title);
+  text-transform: none;
+  color: var(--page-strong);
+}
+
+/* A sheet opens in the column in place of the strip and the log, and never over the felt. */
+@media (min-width: 900px) and (min-aspect-ratio: 5/4) {
+  .strippanel--open > :not(.sheet--rail) {
+    display: none;
+  }
+  .sheet--rail:has(.td-prefs) {
+    height: auto;
+  }
+}
+
+.sheet__body:has(> .td-prefs) {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: hidden;
+  padding: 0;
+}
+.td-prefs {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+/* A row of choices, all visible (no dropdowns for what you might change). */
+.seg {
+  display: inline-flex;
+  flex: none;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  overflow: hidden;
+  background: rgba(0, 0, 0, 0.18);
+}
+
+/* A word choice is one shape across the measure, each option a 44px target. */
+.td-prefs .seg {
+  display: flex;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 8px;
+  background: rgba(0, 0, 0, 0.22);
+}
+.seg__opt {
+  border: 0;
+  background: none;
+  color: var(--text-dim);
+  padding: 6px 12px;
+  font-size: 0.88rem;
+  cursor: pointer;
+}
+.seg__opt + .seg__opt {
+  border-left: 1px solid var(--line);
+}
+.seg__opt:hover {
+  color: var(--text);
+}
+.td-prefs .seg__opt {
+  flex: 1 1 0;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 6px 8px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  font: var(--type-label);
+  color: var(--page-text-dim);
+  touch-action: manipulation;
+}
+.td-prefs .seg__opt + .seg__opt {
+  border-left: 1px solid transparent;
+}
+.td-prefs .seg__opt:hover {
+  color: var(--page-strong);
+}
+.seg__opt--on {
+  background: var(--chosen);
+  color: var(--text);
+  font-weight: 600;
+}
+.td-prefs .seg__opt--on {
+  background: var(--panel-2);
+  border-color: var(--line);
+  color: var(--page-strong);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.18);
+}
+
+/* Send feedback: a note, what goes with it, Send. */
+.feedback {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.feedback p {
+  margin: 0;
+}
+.feedback__text {
+  width: 100%;
+  box-sizing: border-box;
+  font: inherit;
+  font-size: 1rem;
+  color: var(--text);
+  background: var(--panel-2);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 8px;
+  resize: vertical;
+}
+.feedback__attach {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.feedback__details {
+  font-size: 0.78rem;
+}
+.feedback__ua {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  overflow-wrap: anywhere;
+}
+.feedback__row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+/* The privacy page, in the gear sheet's About: prose, in short paragraphs. */
+.about__prose p {
+  margin: 0 0 8px;
+}
+.about__prose p:last-child {
+  margin-bottom: 0;
+}
+
+/* The gear sheet's last section: the build, a refresh when a newer one is out, and the small print. */
+.about__update {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+.about__row {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+/* The wordmark (docs/design.md, Brand): the name with a small diamond between, red, or blue in four-colour (the
+   log's own suit inks, log.css). The one place the app writes its name as a mark. */
+.about__wordmark {
+  margin: 10px 0 0;
+  font-weight: 600;
+  font-size: 1.375rem;
+  letter-spacing: -0.02em;
+  line-height: 1;
+  white-space: nowrap;
+}
+.about__tab--on {
+  color: var(--text);
+  background: rgba(255, 255, 255, 0.1);
+}
+.about__page {
+  font-size: 0.85rem;
+  line-height: 1.45;
+  color: var(--text-dim);
+  max-width: 34rem;
+}
+.about__version a,
+.about__page a {
+  color: inherit;
+}
+.about__list {
+  margin: 0;
+  padding-left: 1.1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+/* Settings: private preferences, each a label over its choices. */
+.setting {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+}
+.tablesheet .setting {
+  margin: 0;
+  padding: 0;
+}
+.td-field,
+.td-prefs .setting {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+  min-width: 0;
+}
+.setting .hint {
+  margin: 0;
+}
+.setting__label {
+  font-size: 0.78rem;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--text-dim);
+}
+.tablesheet .setting__label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.td-field h3,
+.td-prefs .setting__label {
+  margin: 0;
+  font: var(--type-name);
+  color: var(--page-strong);
+  text-transform: none;
+  letter-spacing: 0;
+}
+.settings__confirm {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.tablesheet__goto .settings__confirm {
+  padding: 12px 0;
+}
+.td-prefs .settings__confirm {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.settings__ask {
+  font-size: 0.85rem;
+}
+.td-prefs .settings__ask {
+  flex: 1 0 100%;
+  font: var(--type-meta);
+  color: var(--page-text);
+}
+
+/* A small table in the look you have: the same surface, print, backs and faces as the felt. */
+.lookpreview {
+  --card-w: 3.1rem;
+  --card-h: calc(var(--card-w) * 1.4);
+  --mini-w: 2rem;
+  --mini-h: 2.8rem;
+  position: relative;
+  width: 100%;
+  height: calc(var(--card-h) + 28px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  background:
+    radial-gradient(ellipse 85% 70% at 50% 45%, rgba(255, 250, 235, 0.055), transparent 70%),
+    url('../assets/felt.webp') 0 0 / 180px 180px,
+    var(--surface);
+}
+.lookpreview__frame {
+  display: none;
+  position: absolute;
+  inset: 4px;
+  border-radius: 6px;
+  box-shadow: inset 0 0 0 1.5px #dcbd6a, inset 0 0 0 4.5px transparent, inset 0 0 0 5.3px var(--print);
+}
+:root[data-printed='frame'] .lookpreview__frame {
+  display: block;
+}
+.lookswatch {
+  cursor: pointer;
+  background-size: 90px 90px;
+}
+.td-grid--surface .lookswatch {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  height: 34px;
+  border: 1px solid rgb(255 255 255 / 0.1);
+  border-radius: 4px;
+}
+.lookswatch--felt {
+  background-image: url('../assets/felt.webp');
+}
+.lookswatch--wood {
+  background-image: var(--wood-mottle), var(--wood-tooth);
+  background-size: 360px 360px, 128px 128px;
+}
+.lookink {
+  border: 2px solid #fbf9f4;
+  border-radius: 50%;
+  cursor: pointer;
+}
+.td-grid--ink .lookink {
+  display: block;
+  box-sizing: border-box;
+  width: 26px;
+  height: 26px;
+}
+.hint {
+  margin: 6px 0 0;
+  font-size: 0.8rem;
+  color: var(--text-dim);
+  line-height: 1.35;
+}
+.tablesheet__ais > .hint {
+  display: block;
+  margin-bottom: 4px;
+  font: var(--type-caption);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--page-text-dim);
+}
+.tablesheet__invite .hint {
+  margin: 8px 0 16px;
+}
+.td-field .hint,
+.td-prefs .setting .hint {
+  margin: 0;
+  font: var(--type-meta);
+  line-height: 1.4;
+}
+
+/* The larger sizes carry a little negative tracking. */
+.strip__total,
+.sheet__title,
+.kit-phase__main {
+  letter-spacing: -0.025em;
+}
+.tablesheet__invite .btn {
+  width: 100%;
+  min-height: 48px;
+}
+.td-prefs .settings__confirm .btn {
+  flex: 1 1 auto;
+  min-height: 44px;
+}
+.td-tabs {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  flex: none;
+  padding-inline: 16px;
+  border-bottom: 1px solid var(--line);
+}
+.td-tabs button {
+  position: relative;
+  min-width: 0;
+  min-height: 48px;
+  padding: 0 4px;
+  border: 0;
+  background: transparent;
+  color: var(--page-text-dim);
+  font: var(--type-label);
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.td-tabs button:hover {
+  color: var(--page-text);
+}
+.td-tabs button[aria-selected='true'] {
+  color: var(--page-strong);
+}
+.td-tabs button[aria-selected='true']::after {
+  content: '';
+  position: absolute;
+  inset-inline: 12px;
+  bottom: -1px;
+  height: 2px;
+  background: var(--page-strong);
+}
+.td-tabs button:focus-visible {
+  outline: 2px solid var(--page-strong);
+  outline-offset: -4px;
+}
+.td-pref-page:not([hidden]) {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 24px;
+  min-width: 0;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 20px 16px 32px;
+}
+.td-pref-page > * {
+  flex-shrink: 0;
+}
+.td-field-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 12px;
+}
+.td-current {
+  font: var(--type-meta);
+  color: var(--page-text-dim);
+}
+
+/* The table is the one picture in settings. */
+.td-preview {
+  border-radius: 8px;
+}
+
+/* Tables four and three, backs five across, inks four: each a target bigger than what it shows. */
+.td-grid {
+  display: grid;
+  gap: 6px;
+}
+.td-grid--surface,
+.td-grid--ink {
+  grid-template-columns: repeat(4, minmax(44px, 1fr));
+}
+.td-grid--back {
+  grid-template-columns: repeat(auto-fit, minmax(44px, 1fr));
+}
+.td-opt {
+  display: grid;
+  place-items: center;
+  min-height: 44px;
+  padding: 4px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: none;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.td-opt:hover {
+  background: rgba(244, 241, 234, 0.06);
+}
+
+/* The chosen option: a light neutral chip, never the accent. */
+.td-opt.look__opt--on {
+  box-shadow: none;
+  border-color: var(--page-text-dim);
+  background: var(--panel-2);
+}
+.td-grid--back .td-opt {
+  --mini-w: 28px;
+  --mini-h: 39.2px;
+  min-height: 52px;
+}
+.td-grid--back .card {
+  box-shadow: var(--elev-1);
+}

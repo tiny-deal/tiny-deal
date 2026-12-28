@@ -1,0 +1,66 @@
+/* SPDX-License-Identifier: AGPL-3.0-or-later */
+/* The pretend friend's panel (friend/FriendPanel.tsx), pre-release only: over the table, taking no room on it. Plain
+   and dark on purpose, like the preview tag, so it never passes for part of the game. */
+.friend {
+  position: fixed;
+  /* Just under the band, which holds the game's name and the gear. */
+  top: calc(max(2px, env(safe-area-inset-top)) + 3.25rem);
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 999;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.25rem;
+  font: 500 0.8125rem/1.3 system-ui, sans-serif;
+  color: #fff;
+}
+.friend__tab,
+.friend__do {
+  font: inherit;
+  color: inherit;
+  border: 1px solid rgb(255 255 255 / 0.25);
+  cursor: pointer;
+}
+.friend__tab {
+  min-width: 9rem;
+  padding: 0 0.7rem;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  background: rgb(20 20 24 / 0.85);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.friend__panel {
+  width: min(24rem, calc(100vw - 1rem));
+  max-height: calc(100dvh - 6rem);
+  overflow-y: auto;
+  box-sizing: border-box;
+  padding: 0.6rem 0.75rem 0.75rem;
+  border-radius: 0.75rem;
+  background: rgb(20 20 24 / 0.96);
+}
+.friend__title {
+  margin: 0.35rem 0;
+  font-weight: 700;
+}
+.friend__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem;
+  margin-bottom: 0.45rem;
+}
+.friend__group {
+  flex: 0 0 100%;
+  opacity: 0.7;
+}
+.friend__do {
+  min-height: 2.25rem;
+  padding: 0.3rem 0.65rem;
+  border-radius: 0.5rem;
+  background: rgb(255 255 255 / 0.12);
+}
+.friend__off {
+  margin-top: 0.35rem;
+}

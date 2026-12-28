@@ -1,0 +1,135 @@
+/* SPDX-License-Identifier: AGPL-3.0-or-later */
+/* tiny-deal · Ninety-Nine on the kit's three seats (kit.css): where each seat's two spots and the trick's three
+   slots lie in the middle, in card widths (docs/design.md → The component kit), and Ninety-Nine's own pieces. */
+
+/* Each seat's bid and tricks sit side by side on the line from its hand to the middle, each just across it: the
+   tricks on the seat's left, the bid on its right. Jim (the left seat) faces east, so his left is up the screen;
+   Theresa (the right seat) faces west, so hers is down it; yours is screen-left. Coordinates are card widths from
+   the middle's top-left corner; the trick's centre is about (2.41, 1.82), and the side hands' about 1.23 down,
+   just outside the middle. */
+.nnspot {
+  --per-row: 1;
+  position: absolute;
+  /* No layer of its own: its chip is the HUD's (kit.css, the table's layers, z 6), still under the game-over
+     podium (felt.css, z 12); its cards are objects. */
+}
+.nnspot--bid-1,
+.nnspot--bid-2,
+.nnspot--bid-0 {
+  width: calc(var(--pin-w) * 1.7);
+  height: var(--pin-h);
+}
+.nnspot--pile-1,
+.nnspot--pile-2,
+.nnspot--pile-0 {
+  width: var(--pile-w);
+  height: var(--pile-h);
+  /* Centred on its place by margins, not a translate, which would make it a layer and hold its tally under flights. */
+  margin: calc(var(--pile-h) / -2) 0 0 calc(var(--pile-w) / -2);
+}
+
+/* Jim: his line crosses x 0.7 at about 1.48 down. Tricks above it, bid below. */
+.nnspot--pile-1 {
+  left: calc(var(--card-w) * 0.7);
+  top: calc(var(--card-w) * 1.04);
+}
+.nnspot--bid-1 {
+  left: calc(var(--card-w) * 0.19);
+  top: calc(var(--card-w) * 1.54);
+}
+
+/* Theresa: her line crosses x 4.0 at about 1.49 down. Bid above it, tricks below. */
+.nnspot--bid-2 {
+  left: calc(var(--card-w) * 3.49);
+  top: calc(var(--card-w) * 0.59);
+}
+.nnspot--pile-2 {
+  left: calc(var(--card-w) * 3.95);
+  /* Low enough that the bid's fan, which tips down as it spreads, never lies on it. */
+  top: calc(var(--card-w) * 2.18);
+}
+
+/* Yours: your line runs up the middle under the trick. Tricks left of it, bid right. */
+.nnspot--pile-0 {
+  left: calc(var(--card-w) * 2);
+  top: calc(var(--card-w) * 4.08);
+}
+.nnspot--bid-0 {
+  left: calc(var(--card-w) * 2.4);
+  top: calc(var(--card-w) * 3.66);
+}
+
+/* A bid's number, on its cards: yours to you, a declarer's to everyone. */
+.nnbid__chip {
+  position: absolute;
+  right: -6px;
+  top: -8px;
+  z-index: var(--z-hud, 6);
+  white-space: nowrap;
+}
+
+/* The pack a Dealer deals from sits on their right, where their bid will go. */
+.nnspot .kit-pack {
+  width: var(--pin-w);
+  height: var(--pin-h);
+  --edge-step: calc(var(--pin-w) * 0.021);
+}
+.nntrick {
+  position: absolute;
+  inset: 0;
+}
+
+/* Trump's own spot, in the band above the trick and clear of every bid and pile: always held, so a chip appearing
+   moves nothing. */
+.nntrump {
+  position: absolute;
+  left: 50%;
+  top: 4px;
+  height: 20px;
+  translate: -50% 0;
+  display: flex;
+  align-items: center;
+}
+
+@media (max-height: 740px) and (max-aspect-ratio: 1/1) {
+  .kit--3 .nntrump {
+    translate: -50% -10px;
+  }
+}
+
+.nntrick__slot {
+  position: absolute;
+  width: var(--card-w);
+  height: var(--card-h);
+  translate: -50% -50%;
+  display: grid;
+  place-items: center;
+}
+.nntrick__slot--bottom {
+  left: calc(var(--card-w) * 2.34);
+  top: calc(var(--card-w) * 2.71);
+  rotate: -1deg;
+}
+.nntrick__slot--left {
+  left: calc(var(--card-w) * 2.02);
+  top: calc(var(--card-w) * 1.29);
+  rotate: -5deg;
+}
+.nntrick__slot--right {
+  left: calc(var(--card-w) * 2.87);
+  top: calc(var(--card-w) * 1.46);
+  rotate: 4deg;
+}
+.chip--bid {
+  background: var(--chosen);
+  color: var(--text);
+  font-weight: 600;
+}
+
+/* Twelve cards while bidding, nine after: the fan steps to fit either. */
+.nnhand .card {
+  margin-left: calc(min(var(--hand-step), (100% - var(--card-w)) / 11) - var(--card-w));
+}
+.nnhand .card:first-child {
+  margin-left: 0;
+}

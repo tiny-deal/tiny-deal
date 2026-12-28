@@ -1,0 +1,135 @@
+/* SPDX-License-Identifier: AGPL-3.0-or-later */
+/* tiny-deal · What every table shares: the table itself, which useFitCards measures, a card's place, your hand, a
+   stock and its count, the status line, a seat's small chips, and the choices said at a table (bids, a suit to call). */
+
+.table {
+  /* The felt under the stage shows through: one surface, no seam. */
+  background: transparent;
+  border-radius: 10px;
+  /* A real table: it fills the stage, and every row reserves its maximum content, so nothing on it ever moves.
+     useFitCards picks the card width at which the natural height (measured with .table--measure) fits the stage;
+     any slack goes to the middle row. */
+}
+.table--measure {
+  height: auto !important;
+}
+
+/* While measuring, no card may be mid-slide: transforms count toward scroll overflow. */
+.table--measure,
+.table--measure * {
+  transform: none !important;
+}
+.stock {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.stock__count {
+  /* A small ivory tab over the back's medallion, so the count never fights the pattern. */
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  min-width: 2.2em;
+  padding: 1px 6px;
+  font-weight: 700;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.slot {
+  width: var(--card-w);
+  height: var(--card-h);
+  /* An empty trick place is only room: nothing drawn. The places sit a few degrees off square so the cards land
+     naturally, and a patch drawn at that angle would only look crooked. */
+}
+.status {
+  grid-column: 1 / -1;
+  grid-row: 2;
+  text-align: center;
+  font-size: 0.95rem;
+  color: var(--text-dim);
+  height: var(--row-status);
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
+.status__text--you {
+  color: var(--text);
+  font-weight: 600;
+}
+.hand {
+  display: flex;
+  justify-content: center;
+  padding: 22px 0 2px;
+  max-width: 100%;
+  /* Reserved: an empty hand keeps the fan's footprint, so the seat does not collapse on the last trick and flights
+     aimed at it still land right. */
+  perspective: 800px;
+  position: relative; /* offsetParent for FLIP measurements */
+}
+.hand .card {
+  /* Fan step: the preferred step, but never more than what fits the row, so 13 cards always sit inside the table
+     on a narrow phone. The percentage resolves against the hand's own width. */
+  margin-left: calc(min(var(--hand-step), (100% - var(--card-w)) / 12) - var(--card-w));
+}
+.hand .card:first-child {
+  margin-left: 0;
+}
+.chip {
+  font-size: 0.7rem;
+  padding: 1px 6px;
+  border-radius: 10px;
+  background: var(--panel-2);
+  color: var(--text);
+}
+.chip--quiet {
+  background: transparent;
+  border: 1px solid var(--line);
+  color: var(--text-dim);
+}
+.bid {
+  display: flex;
+  align-items: center;
+  gap: clamp(6px, 2.2vw, 10px);
+  flex-wrap: nowrap;
+  justify-content: center;
+}
+.bid__suit {
+  margin-left: 4px;
+  font-size: 1.1em;
+}
+.bid__suits {
+  display: flex;
+  gap: 6px;
+}
+.btn--suit {
+  font-size: 1.3rem;
+  padding: 4px 12px;
+  background: var(--card-face);
+  color: var(--card-black);
+  border-color: transparent;
+}
+.btn--suit-H,
+.btn--suit-D,
+.bid__suit--H,
+.bid__suit--D {
+  color: var(--card-red);
+}
+
+/* Four colours: a suit to call takes the cards' blue diamonds and green clubs (Euchre's calls, Ninety-Nine's trump). */
+:root[data-colours='four'] :is(.btn--suit-D, .bid__suit--D) {
+  color: var(--card-blue);
+}
+:root[data-colours='four'] :is(.btn--suit-C, .bid__suit--C) {
+  color: var(--card-green);
+}
+.btn--suit:hover {
+  filter: brightness(1.05);
+  box-shadow: 0 0 0 2px var(--accent);
+}
+
+/* The accent only commits: in a real decision every option looks the same. */
+.bid .btn--primary:not(:disabled) {
+  background: var(--control-fill);
+  box-shadow: none;
+}

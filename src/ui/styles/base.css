@@ -1,0 +1,305 @@
+/* SPDX-License-Identifier: AGPL-3.0-or-later */
+/* tiny-deal · Ground: the palette and the type, the sizes everything derives from, and the plain controls
+   (buttons, selects) every game shares. Dark neutral ground, one accent, cards that read at a glance. */
+
+/* The four suits as the shapes drawn for the design (docs/design-assets/ suits.svg, built by
+   scripts/suits-font.py), first in every font stack for those four characters only: every ♠♥♦♣ the app writes, in
+   a card, the strip or a sentence, looks the same on every device. */
+@font-face {
+  font-family: 'Whimsy Suits';
+  src: url('../assets/suits.woff2') format('woff2');
+  unicode-range: U+2660, U+2663, U+2665, U+2666;
+  font-display: block;
+}
+
+/* The screen's edges the page must keep clear of (a notch, a status bar, a gesture bar), as the browser reports
+   them. Every rule reads these rather than env() itself, because some browsers report edges the page does not
+   reach: an Android browser tab never runs under the status bar, and DuckDuckGo and Firefox on Android report the
+   system's bars at both edges while drawing between them. src/ui/insets.ts names those cases on <html>. */
+:root {
+  --inset-top: env(safe-area-inset-top, 0px);
+  --inset-bottom: env(safe-area-inset-bottom, 0px);
+}
+:root[data-bars='tab'] {
+  --inset-top: 0px;
+}
+:root[data-bars='between'] {
+  --inset-top: 0px;
+  --inset-bottom: 0px;
+}
+
+/* The kitchen table's and the sticky notes' textures are here on :root, not under their surfaces, because the
+   settings swatches show them whatever table is on. The paper is lit noise: a soft relief of crinkles, shadowed
+   and caught by the light from the top left, with a faint fibre over it. A sticky note is thin and crinkles; an
+   index card is stiffer, so its relief is lower. Each note sits on its own patch of the tile. */
+:root {
+  /* The page around the felt (docs/design.md → Foundations, Chrome). */
+  --bg: #141311;
+  --panel: #262421;
+  --panel-2: #2f2d2a;
+  /* The page's own ink, for panels: kept apart so a panel on the felt can take it back. At least 4.8:1 on the
+     panels, the AA floor with room. */
+  --text: var(--page-text);
+  --text-dim: var(--page-text-dim);
+  /* The surface's roles (src/ui/surfaces.ts sets them on <html>from the surface in play; these are green baize's,
+     for anything that paints first). --accent means "yours, now" and nothing else. */
+  --surface: #245a3c;
+  --on-surface: #f4f1ea;
+  --on-surface-dim: rgba(244, 241, 234, 0.72);
+  --accent: #d8b35e;
+  --on-accent: #2a1d05;
+  --print: rgba(216, 179, 94, 0.42);
+  --chalk: rgba(244, 241, 234, 0.9);
+  /* What lifts writing off the surface (surfaces.ts). */
+  --accent-soft: color-mix(in srgb, var(--accent) 22%, transparent);
+  /* A choice that is picked but not "yours, now": a neutral chip. */
+  --chosen: rgba(244, 241, 234, 0.12);
+  --chosen-line: rgba(244, 241, 234, 0.55);
+  /* Hearts needs to say "this cost you" and "this paid you back". */
+  --danger: #a3453b;
+  --good: #7aa83f;
+  --strip: #211f1c;
+  --card-face: #fbf9f4;
+  --card-red: #b8282e;
+  /* Four-colour suits: diamonds and clubs. */
+  --card-blue: #1d5fb4;
+  --card-green: #1f7a3a;
+  --card-black: #1b1b1a;
+  /* A back's ink (docs/design.md → Card backs): blue by default. */
+  --card-back: #1f4f9a;
+  /* Elevation: a shadow says how far above the felt a thing is. 1 resting, 2 lifted, 3 in flight. A card low in a
+     pile gets only its contact line (--elev-flat), so a stack doesn't read as floating sheets. */
+  --elev-flat: 0 0 0 0.5px rgba(0, 0, 0, 0.28);
+  /* The edges of a pack's cards, band by band (Kit.tsx's Pack, and one on the move). */
+  --edge-a: #efe9dc;
+  --edge-b: #cbbfa7;
+  --radius: 6px;
+  /* Card width is written here by useFitCards: the largest at which the table's fixed canvas fits the stage.
+     Everything else derives from it. */
+  --card-w: 64px;
+  --card-h: calc(var(--card-w) * 1.4);
+  --hand-step: calc(var(--card-w) * 0.58);
+  /* Your hand nearer than the table: your own cards drawn --hs times the table's, as at a real table. useFitCards
+     writes it, up to 1.25 and as far as the table gives up no more than 5% of its card. --tw is the table's card,
+     for the hand to scale from. */
+  --hs: 1;
+  --tw: var(--card-w);
+  /* Fixed-canvas regions: every table area reserves its maximum size. */
+  --mini-w: calc(var(--card-w) * 0.42);
+  --mini-h: calc(var(--mini-w) * 1.4);
+  --row-hand: calc(var(--card-h) + 22px + 8px);
+  --row-status: 2.6em;
+  --font: 'Whimsy Suits', 'Instrument Sans Variable', system-ui, sans-serif;
+  font-family: var(--font);
+  font-variant-numeric: tabular-nums;
+  color-scheme: dark;
+  --mark-inaccuracy: #56b4e9;
+  --mark-mistake: #e69f00;
+  --mark-blunder: #df5353;
+  --shade: rgba(20, 19, 17, 0.22);
+  --line: #45423e;
+  --page-text: #e7e4de;
+  --page-text-dim: #ada9a2;
+  --page-strong: #f7f4ee;
+  --ink-shadow: 0 1px 1px rgba(0, 0, 0, 0.34);
+  --control-fill: #306649;
+  --control-line: #b7cfbf;
+  --home-rule: rgba(244, 241, 234, 0.2);
+  /* The type scale (docs/design.md → Foundations), in rem (CLAUDE.md rule 5): 12, 14, 17, 22, 28, each step at
+     least a fifth from the next. One family; hierarchy is size and weight. */
+  --type-display: 700 1.75rem/1.14 var(--font);
+  --type-title: 600 1.375rem/1.27 var(--font);
+  --type-body: 500 1.0625rem/1.3 var(--font);
+  --type-label: 600 0.875rem/1.28 var(--font);
+  --type-meta: 400 0.875rem/1.3 var(--font);
+  --type-caption: 600 0.75rem/1.33 var(--font);
+  --type-name: 600 1.0625rem/1.3 var(--font);
+  --elev-1: 0 0 0 0.5px rgba(24, 22, 18, 0.24), 0 1px 1px rgba(0, 0, 0, 0.22), 0 3px 6px rgba(0, 0, 0, 0.17);
+  --elev-2: 0 0 0 0.5px rgba(24, 22, 18, 0.22), 0 2px 3px rgba(0, 0, 0, 0.18), 0 7px 13px rgba(0, 0, 0, 0.27);
+  --elev-3: 0 0 0 0.5px rgba(24, 22, 18, 0.18), 0 3px 5px rgba(0, 0, 0, 0.15), 0 13px 23px rgba(0, 0, 0, 0.3);
+  /* Broad, soft, directionless variation in the finish: darker and lighter by a few percent. */
+  --wood-mottle: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='360' height='360' viewBox='0 0 360 360'%3E%3Cfilter id='m' x='0' y='0' width='100%25' height='100%25' color-interpolation-filters='sRGB'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.011' numOctaves='3' seed='5' stitchTiles='stitch'/%3E%3CfeColorMatrix type='matrix' values='0 0 0 0 .12 0 0 0 0 .05 0 0 0 0 .01 .32 0 0 0 -.12'/%3E%3C/filter%3E%3Cpath fill='white' filter='url(%23m)' d='M0 0H360V360H0Z'/%3E%3C/svg%3E");
+  /* Long, irregular fibres: forty times the variation across the grain as along it. Warm brown ink at about 2%
+     where the noise is middling, never above 12%, softened again by the stain's glaze. Too much: lower the
+     matrix's last row to .14 0 0 0 -.056 first; stripy: raise the x frequency to .008125. */
+  --wood-fibre: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1600' height='900' viewBox='0 0 1600 900'%3E%3Cfilter id='g' x='0' y='0' width='100%25' height='100%25' color-interpolation-filters='sRGB'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.005 .20' numOctaves='2' seed='17' stitchTiles='stitch'/%3E%3CfeColorMatrix type='matrix' values='0 0 0 0 .13 0 0 0 0 .055 0 0 0 0 .02 .20 0 0 0 -.08'/%3E%3C/filter%3E%3Cpath fill='white' filter='url(%23g)' d='M0 0H1600V900H0Z'/%3E%3C/svg%3E");
+  /* A fine tooth, like the vinyl's pore but warm and fainter. */
+  --wood-tooth: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='128' height='128' viewBox='0 0 128 128'%3E%3Cfilter id='t' x='0' y='0' width='100%25' height='100%25' color-interpolation-filters='sRGB'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix type='matrix' values='0 0 0 0 1 0 0 0 0 .9 0 0 0 0 .78 .09 0 0 0 -.03'/%3E%3C/filter%3E%3Cpath fill='white' filter='url(%23t)' d='M0 0H128V128H0Z'/%3E%3C/svg%3E");
+  --sticky-crinkle: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='260' height='130'%3E%3Cfilter id='p' x='0' y='0' width='100%25' height='100%25' color-interpolation-filters='sRGB'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.012 0.02' numOctaves='2' seed='7' stitchTiles='stitch' result='n'/%3E%3CfeDiffuseLighting in='n' surfaceScale='4.5' lighting-color='%23fff' result='l'%3E%3CfeDistantLight azimuth='235' elevation='50.0'/%3E%3C/feDiffuseLighting%3E%3CfeColorMatrix in='l' type='matrix' values='0 0 0 0 .16 0 0 0 0 .12 0 0 0 0 .05 -1.5 0 0 0 1.149' result='d'/%3E%3CfeColorMatrix in='l' type='matrix' values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0.8 0 0 0 -0.613' result='h'/%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' seed='10' stitchTiles='stitch' result='f'/%3E%3CfeColorMatrix in='f' type='matrix' values='0 0 0 0 .2 0 0 0 0 .16 0 0 0 0 .1 0.18 0 0 0 -0.081' result='g'/%3E%3CfeMerge%3E%3CfeMergeNode in='d'/%3E%3CfeMergeNode in='h'/%3E%3CfeMergeNode in='g'/%3E%3C/feMerge%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url%28%23p%29'/%3E%3C/svg%3E");
+  --card-crinkle: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='260' height='130'%3E%3Cfilter id='p' x='0' y='0' width='100%25' height='100%25' color-interpolation-filters='sRGB'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.009 0.014' numOctaves='2' seed='11' stitchTiles='stitch' result='n'/%3E%3CfeDiffuseLighting in='n' surfaceScale='3.6' lighting-color='%23fff' result='l'%3E%3CfeDistantLight azimuth='235' elevation='52.0'/%3E%3C/feDiffuseLighting%3E%3CfeColorMatrix in='l' type='matrix' values='0 0 0 0 .16 0 0 0 0 .12 0 0 0 0 .05 -1.7 0 0 0 1.340' result='d'/%3E%3CfeColorMatrix in='l' type='matrix' values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0.8 0 0 0 -0.630' result='h'/%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' seed='14' stitchTiles='stitch' result='f'/%3E%3CfeColorMatrix in='f' type='matrix' values='0 0 0 0 .2 0 0 0 0 .16 0 0 0 0 .1 0.16 0 0 0 -0.072' result='g'/%3E%3CfeMerge%3E%3CfeMergeNode in='d'/%3E%3CfeMergeNode in='h'/%3E%3CfeMergeNode in='g'/%3E%3C/feMerge%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url%28%23p%29'/%3E%3C/svg%3E");
+}
+* {
+  box-sizing: border-box;
+}
+html,
+body,
+#root {
+  height: 100%;
+}
+html,
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  -webkit-tap-highlight-color: transparent;
+  overflow-x: hidden; /* never let a fan force the page to pan */
+}
+body {
+  overflow: hidden; /* the app fits the screen; nothing scrolls but sheets */
+}
+button {
+  font: inherit;
+  color: inherit;
+}
+.btn--play {
+  padding: 8px 22px;
+  font-size: 1rem;
+}
+.btn {
+  background: var(--panel-2);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  font: var(--type-label);
+  padding: 7px 12px;
+  cursor: pointer;
+}
+.btn:hover {
+  border-color: var(--text-dim);
+}
+.btn--primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--on-accent);
+  font-weight: 600;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
+}
+.btn--primary:hover {
+  filter: brightness(1.08);
+}
+.btn--quiet {
+  background: transparent;
+}
+.btn:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+/* An instruction in a button's place reads as an instruction, not a dead button: a primary action that isn't yours
+   yet doesn't wear the accent at all. */
+.btn--primary:disabled {
+  opacity: 1;
+  color: var(--text-dim);
+  box-shadow: none;
+  border-color: transparent;
+  background: none;
+}
+
+/* The primary's brighter hover must not survive on a neutral choice merely because that choice is a .btn--primary. */
+.felt .bid .btn--primary:hover {
+  filter: none;
+}
+
+/* A secondary action that must still read as live next to a primary one. */
+.btn--pass {
+  background: transparent;
+  border-color: color-mix(in srgb, var(--text) 55%, transparent);
+  color: var(--text);
+  font-weight: 600;
+}
+.btn--pass:hover:not(:disabled) {
+  border-color: var(--text);
+  background: rgba(255, 255, 255, 0.06);
+}
+
+/* Neutral controls on the felt: the surface supplies their fill and line. A player's legal alternatives have equal
+   visual weight, hover included; only an actual commitment uses the surface's accent. */
+.felt .bid .btn--primary:not(:disabled),
+.felt .btn:not(.btn--primary):not(.btn--suit),
+.felt .btn--pass {
+  background: var(--control-fill);
+  border-color: var(--control-line);
+  color: var(--on-surface);
+}
+
+@media (hover: hover) {
+  .felt .bid .btn--primary:not(:disabled):hover,
+  .felt .btn:not(.btn--primary):not(.btn--suit):not(:disabled):hover,
+  .felt .btn--pass:not(:disabled):hover {
+    background-color: color-mix(in srgb, var(--control-fill) 89%, var(--on-surface));
+    border-color: var(--on-surface);
+  }
+}
+
+/* A brief darkening on contact, with no displacement of the control. */
+.felt .bid .btn--primary:not(:disabled):active,
+.felt .btn:not(.btn--primary):not(.btn--suit):not(:disabled):active,
+.felt .btn--pass:not(:disabled):active {
+  background-color: color-mix(in srgb, var(--control-fill) 90%, black);
+}
+
+/* A solitary verb reads as a button, not a number key. The size holds whether or not it can be pressed, so it
+   never changes as it becomes actionable. Bid groups and suit choices keep their own geometry. */
+.felt .btn--primary:only-child:not(:where(.bid *, .btn--suit, .btn--pass)) {
+  box-sizing: border-box;
+  min-inline-size: min(5rem, 100%);
+  min-block-size: 44px;
+  border-radius: 8px;
+  font: var(--type-label);
+}
+
+/* The filled primary has one small contact shadow; its colour comes from the surface. */
+.felt .btn--primary:not(:disabled):not(:where(.bid *, .btn--suit, .btn--pass)) {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--on-accent);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.26);
+}
+.mark {
+  margin-left: 2px;
+  font-weight: 800;
+  font-size: 0.85em;
+}
+.btn--small {
+  padding: 4px 10px;
+  font-size: 0.9rem;
+}
+.explain__headline {
+  margin: 0 0 6px;
+  font-weight: 600;
+  line-height: 1.35;
+}
+.explain__details {
+  margin: 0 0 10px;
+  padding-left: 18px;
+  font-size: 0.85rem;
+  color: var(--text-dim);
+  line-height: 1.4;
+}
+.explain__details li {
+  margin-bottom: 3px;
+}
+
+/* No pinch zoom: it was hard to get out of. The viewport says so for Chrome; this says so for Safari, which
+   ignores user-scalable. Scrolling still pans; a double tap no longer zooms either. */
+html {
+  touch-action: pan-x pan-y;
+}
+
+/* A branch preview's name and commit (PreviewTag.tsx): over everything, taking no room and no taps. */
+.preview-tag {
+  position: fixed;
+  top: max(2px, env(safe-area-inset-top));
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 1000;
+  pointer-events: none;
+  max-width: 60vw;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  padding: 0 0.4rem;
+  border-radius: 0.3rem;
+  font: 500 0.625rem/1.35 ui-monospace, monospace;
+  color: rgb(255 255 255 / 0.85);
+  background: rgb(0 0 0 / 0.4);
+}

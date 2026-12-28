@@ -1,0 +1,1494 @@
+/* SPDX-License-Identifier: AGPL-3.0-or-later */
+/* tiny-deal · The component kit: the places a table is built from, per seat count, and the pieces that go in them
+   (docs/design.md → The component kit). Every place reserves the most any game at its seat count puts there, in
+   card widths, so nothing a game does can move the felt (CLAUDE.md rule 1). A game's own pieces keep their own
+   classes. */
+
+.kit {
+  /* A container, so a piece can size itself against the table's width (cqw). */
+  container-type: inline-size;
+  /* The pieces' sizes, in card widths. */
+  --pin-w: calc(var(--card-w) * 0.6);
+  --pin-h: calc(var(--pin-w) * 1.4);
+  /* How far a later row of pinned groups sits below the one before. */
+  --pin-row: calc(var(--card-w) * 0.54);
+  --pile-w: calc(var(--card-w) * 0.54);
+  --pile-h: calc(var(--pile-w) * 1.4);
+  --back-across-w: calc(var(--card-w) * 0.6);
+  --back-across-h: calc(var(--back-across-w) * 1.4);
+  /* Another seat's name: two lines, an AI's name over its level, and the dots' room under them. */
+  --name2-h: 42px;
+  /* The action row's band: the 44px row at its top, then 8px clear of your name below, which carries a ring or a note.
+     The same whatever the row holds, so a button never moves it (rule 1). */
+  --actions-row: 52px;
+}
+
+/* The printed rule sits at the design's 10px on a table built on the kit. */
+.felt:has(.kit)::before {
+  inset: 10px;
+}
+
+/* Two seats. From the top: the seat across, its place, the middle (the stock, the trick), your place, the action
+   row, your seat. A place runs the full width between its seat and the middle, because German Whist fans its build
+   tricks there, six to a row and up to three rows. */
+.kit.kit--2 {
+  /* How the build tricks lie: six to a row and up to three rows on a phone; on a screen wider than it is tall the
+     place is wide enough for all thirteen in one row, which is what lets a short laptop window fit. */
+  --per-row: 6;
+  --pin-rows: 3;
+  /* Your hand's row: the lift above it, the card, and the arc's drop below. */
+  --hand-h: calc(20px + (var(--card-h) + var(--card-w) * 0.24) * var(--hs));
+  --place-h: calc(var(--pin-h) + (var(--pin-rows) - 1) * var(--pin-row) + 6px);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows:
+    calc(var(--name2-h) + 4px + var(--back-across-h) + 6px)
+    var(--place-h)
+    minmax(calc(var(--card-h) + var(--mid-pad, 24px)), 1fr)
+    var(--place-h)
+    var(--actions-row)
+    calc(26px + 4px + var(--hand-h));
+  gap: 6px;
+  padding: 14px 14px 8px;
+  height: 100%;
+  width: 100%;
+}
+.kit .kit__seat {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+.kit .kit__place {
+  position: relative;
+  /* Legibility floor (rule 6): a row of pinned groups, each wide enough for its fan. */
+  min-width: calc(var(--pin-w) * 1.65 * var(--per-row));
+}
+.kit .kit__middle {
+  display: grid;
+  grid-template-columns: calc(var(--card-w) * 1.7) minmax(0, 1fr);
+  grid-template-rows: none;
+  align-items: center;
+  gap: 8px;
+  min-height: 0;
+}
+.kit .kit__stock {
+  position: relative;
+  height: calc(var(--card-h) + 8px);
+  grid-row: 1;
+  grid-column: 1;
+}
+
+/* Trump's chip, on top of the stock and the card that set trump, centred on them: a trump chip sits on what it is
+   about, as a pile's tallies do. A spot of its own, held once the stock is gone too. */
+.kit .kit-trumpspot {
+  position: absolute;
+  /* A chip on a card never takes its tap. */
+  pointer-events: none;
+  /* A little below the card's middle, so its corner index still reads. */
+  top: calc(50% + var(--card-w) * 0.15);
+  height: 20px;
+  translate: -50% -50%;
+  display: flex;
+  align-items: center;
+}
+.kit .kit__middle > .kit-trick {
+  grid-row: 1;
+  grid-column: 2;
+}
+.kit .kit__actions {
+  grid-row: auto;
+  grid-column: auto;
+  height: 44px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 10px;
+}
+.kit .kit__actions .btn {
+  min-height: 44px;
+}
+
+/* Your hand, at its own size (base.css, --hs): every card in it, its fan's step and its lift scale with it. */
+.kit [data-anchor='hand'] {
+  --card-w: calc(var(--tw) * var(--hs));
+  --card-h: calc(var(--card-w) * 1.4);
+  --hand-step: calc(var(--card-w) * 0.58);
+}
+
+/* German Whist on a phone: the won build tricks lie in two rows of seven, not three of six, which gives a small
+   phone a row of height back. Fourteen spaces still hold thirteen. */
+.kit--2.gwtable {
+  --per-row: 7;
+  --pin-rows: 2;
+}
+
+@media (min-aspect-ratio: 1/1) {
+  .kit.kit--2 {
+    --per-row: 13;
+    --pin-rows: 1;
+  }
+}
+
+/* Three seats. The other two seats hold their hands sideways at the edges, names above; the middle between them
+   holds each seat's two spots and the trick, laid out by the game (ninetyNine.css). Then the action row and your
+   seat. */
+.kit.kit--3 {
+  --side-w: calc(var(--card-w) * 0.9);
+  --mid-w: calc(var(--card-w) * 4.68);
+  --mid-h: calc(var(--card-w) * 4.75);
+  --hand-h: calc(20px + (var(--card-h) + var(--card-w) * 0.24) * var(--hs));
+  /* A side hand is centred on the middle of the trick (the box round its three slots, 2 card widths down the
+     middle), its footprint the most it holds; the names reach down into the middle's band to just above it. */
+  --side-step: calc(var(--card-w) * 0.196);
+  --side-reserve: 12;
+  --side-mid: calc(var(--card-w) * 2);
+  --side-foot: calc(var(--back-across-w) + (var(--side-reserve) - 1) * var(--side-step));
+  --names-h: calc(var(--name2-h) + 24px);
+  --name-drop: max(0px, var(--side-mid) - var(--side-foot) / 2 - 6px);
+  display: grid;
+  grid-template-columns: var(--side-w) minmax(var(--mid-w), 1fr) var(--side-w);
+  /* The side seats' names, each with its chips' line under it: their row is what they don't take of the middle's
+     band. */
+  grid-template-rows: minmax(0, 1fr) max(0px, var(--names-h) - var(--name-drop) - 6px) var(--mid-h) var(--actions-row) calc(26px + 4px + var(--hand-h));
+  grid-template-areas: '. . .' 'names names names' 'left middle right' 'actions actions actions' 'you you you';
+  gap: 6px;
+  padding: 14px 12px 8px;
+  height: 100%;
+  width: 100%;
+}
+.kit--3 .kit3__names {
+  grid-area: names;
+  display: flex;
+  justify-content: space-between;
+  align-self: start;
+  height: var(--names-h);
+  min-width: 0;
+  /* Over the middle's band it reaches into, so a tap on an AI's name reaches it. */
+  position: relative;
+}
+/* The two share the line: a long name ends at its half, its puck still beside it. */
+.kit--3 .kit3__name {
+  min-width: 0;
+  max-width: calc(50% - 6px);
+}
+.kit--3 .kit3__name .kit-name {
+  max-width: 100%;
+}
+.kit--3 .kit3__name .kit-name__text {
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.kit--3 .kit3__side {
+  position: relative;
+  display: block;
+  padding: 0;
+  width: auto;
+}
+.kit--3 .nnseat--left {
+  grid-area: left;
+}
+.kit--3 .nnseat--right {
+  grid-area: right;
+}
+.kit--3 .kit3__middle {
+  grid-area: middle;
+  position: relative;
+  justify-self: center;
+  width: var(--mid-w);
+  height: var(--mid-h);
+}
+.kit--3 .kit__actions {
+  grid-area: actions;
+}
+.kit--3 .kit3__you {
+  grid-area: you;
+  padding: 0;
+}
+
+/* On the kit, the seat the table is waiting on shows by its name's ring, not a panel. */
+.kit .eseat--active {
+  background: none;
+}
+
+/* Four seats. The seat across at the top, the side seats' hands sideways at the edges, and between them a middle
+   holding the four places and the trick cross. Every place is one pile on its seat's line to the middle; the kitty
+   goes at the edge by the Dealer's hand (euchre.css). Coordinates are card widths from the middle's top-left
+   corner. */
+.kit.kit--4 {
+  --side-w: calc(var(--card-w) * 0.9);
+  --mid-w: calc(var(--card-w) * 4.68);
+  --mid-h: calc(var(--card-w) * 5.46);
+  /* Room to breathe. A phone has almost no width beyond the middle and the side hands (a small one, sized by its
+     height, about 110px); past 140px of it, a share of what is left opens the table out: each side pile moves
+     toward its seat, the side trick slots apart, and the side seats in from the edge. So a laptop shows the
+     phone's arrangement, opened out. Read where they are used, so 100cqw is this table's width. */
+  --free4: calc(100cqw - 2 * var(--side-w) - var(--mid-w) - 140px);
+  --spread: clamp(0px, var(--free4) * 0.3, var(--card-w) * 2.5);
+  --edge-in: clamp(0px, var(--free4) * 0.1, var(--card-w));
+  --name-w: calc(50cqw - var(--card-w) * 0.5 - 8px - var(--edge-in));
+  --side-step: calc(var(--card-w) * 0.16);
+  --side-reserve: 13;
+  /* A side seat's hand, its place and its trick slot all lie on one line across the table: the side slots' centre,
+     this far down the middle. The hand's footprint is the most it holds, centred on that line. */
+  --side-mid: calc(var(--card-w) * 2.72);
+  --side-foot: calc(var(--back-across-w) + (var(--side-reserve) - 1) * var(--side-step));
+  --hand-h: calc(20px + (var(--card-h) + var(--card-w) * 0.24) * var(--hs));
+  display: grid;
+  grid-template-columns: var(--side-w) minmax(var(--mid-w), 1fr) var(--side-w);
+  /* The seat across: its name, its chips' line, its hand. */
+  grid-template-rows: minmax(0, 1fr) calc(var(--name2-h) + 24px + 4px + var(--back-across-h) + 6px) var(--mid-h) var(--actions-row) calc(26px + 4px + var(--hand-h));
+  grid-template-areas: '. . .' 'top top top' 'left middle right' 'actions actions actions' 'you you you';
+  gap: 6px;
+  padding: 14px 12px 8px;
+  height: 100%;
+  width: 100%;
+}
+.kit--4 .kit4__top {
+  grid-area: top;
+}
+
+/* Moved in from the edge as it spreads. The spread never brings a column and the middle together. */
+.kit--4 .kit4__left {
+  grid-area: left;
+}
+.kit--4 .kit4__right {
+  grid-area: right;
+}
+.kit--4 .kit4__left,
+.kit--4 .kit4__right {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 0;
+}
+
+/* The hand, centred on the side line; its cards stack from the middle out, so it shrinks toward the line. */
+:is(.kit--3 .kit3__side, .kit--4 .kit4__left, .kit--4 .kit4__right) > .kit-side {
+  position: absolute;
+  left: 50%;
+  top: var(--side-mid);
+  translate: -50% -50%;
+  width: var(--back-across-h);
+  height: var(--side-foot);
+  margin: 0;
+}
+:is(.kit--3 .kit3__side, .kit--4 .kit4__left, .kit--4 .kit4__right) > .kit-side .kit-side__card {
+  top: calc(50% + (var(--i) - (var(--n, 1) - 1) / 2) * var(--side-step));
+}
+.kit--4 :is(.kit4__left, .kit4__right) > .kit-side.kit-laid .kit-side__card {
+  top: calc(50% + (var(--i) - (var(--n, 1) - 1) / 2) * var(--laid-step, var(--card-w) * 0.3));
+}
+
+/* A side seat's name (and its chips) sits just above its hand and runs wider than its column, over the middle,
+   which holds nothing there but the top place at its centre. Every name has the same fixed slot (--name-w), set
+   from the table's edge, so it never reaches the top place or the trick, never runs off the table and never widens
+   it (rule 7's lesson: an overflow the fitter can only answer by shrinking every card). A name too long for it
+   ends in an ellipsis. It is set from its foot, so however tall it is, it ends just above the hand's footprint. */
+.kit--4 .kit4__left > :first-child,
+.kit--4 .kit4__right > :first-child {
+  position: absolute;
+  bottom: calc(100% - var(--side-mid) + var(--side-foot) / 2 + 6px);
+  width: var(--name-w);
+  white-space: nowrap;
+}
+.kit--4 .kit4__top .kit-name--chips {
+  width: var(--name-w);
+}
+
+/* The chip line takes the name's width and never gives it: a chip arriving (Euchre's "Pass") widened the grid's
+   columns and the centred name slid a few pixels sideways (rule 1). */
+.kit--4 .kit4__top .kit-name__chips {
+  contain: inline-size;
+}
+
+/* Set from the table's edge: the left name starts at the left edge, the right one ends at the right. */
+.kit--4 .kit4__left > :first-child {
+  display: flex;
+  justify-content: flex-start;
+}
+.kit--4 .kit4__right > :first-child {
+  display: flex;
+  justify-content: flex-end;
+}
+.kit--4 :is(.kit4__left, .kit4__right) .kit-name {
+  max-width: 100%;
+}
+
+/* The side seats' puck moves to the chip line, so the name keeps the slot's width. */
+.kit--4 :is(.kit4__left, .kit4__right) .kit-name--chips {
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-areas: 'name name' 'puck chips';
+}
+.kit--4 .kit4__right .kit-name--chips {
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas: 'name name' 'chips puck';
+}
+.kit--4 :is(.kit4__left, .kit4__right, .kit4__top) .kit-name__text {
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.kit--4 .kit4__left > :first-child {
+  left: 0;
+}
+.kit--4 .kit4__right > :first-child {
+  right: 0;
+}
+.kit--4 .kit4__middle {
+  grid-area: middle;
+  position: relative;
+  justify-self: center;
+  width: var(--mid-w);
+  height: var(--mid-h);
+}
+.kit--4 .kit__actions {
+  grid-area: actions;
+}
+.kit--4 .kit4__you {
+  grid-area: you;
+  padding: 0;
+}
+.kit4__place {
+  position: absolute;
+}
+
+/* Each seat's tricks lie on the line from its hand to the middle, between the hand and the trick: in front of you,
+   in front of the seat across, and level with each side seat's hand. A place is one pile's room, centred on its
+   line. The trick's centre is (2.34, 3.09) card widths in. */
+.kit4__place--top {
+  left: calc(var(--card-w) * 1.84);
+  top: 0;
+  width: var(--card-w);
+  height: var(--card-w);
+}
+.kit4__place--left,
+.kit4__place--right {
+  /* On the side line, level with the hand and the trick slot. */
+  top: calc(var(--side-mid) - var(--card-w) * 0.5);
+  width: calc(var(--card-w) * 0.84);
+  height: var(--card-w);
+}
+
+/* A side pile lies midway between its seat's hand and the trick's side card, so neither is crowded. The gap beside
+   the middle is (--free4 + 140px) / 2 (the table's inner width less the side columns and the middle, halved); the
+   hand's inner edge is that far out, less the seat's --edge-in and its 0.04 card widths of column, and the trick's
+   side card starts 0.98 card widths in. The place, 0.84 wide, centres between them. */
+.kit4__place--left {
+  --gap-out: calc((var(--free4) + 140px) / 2);
+  left: calc((var(--edge-in) - var(--gap-out)) / 2 + var(--card-w) * 0.05);
+}
+.kit4__place--right {
+  --gap-out: calc((var(--free4) + 140px) / 2);
+  left: calc(var(--mid-w) - var(--card-w) * 0.84 - (var(--edge-in) - var(--gap-out)) / 2 - var(--card-w) * 0.05);
+}
+.kit4__place--bottom {
+  left: calc(var(--card-w) * 1.84);
+  top: calc(var(--card-w) * 4.44);
+  width: var(--card-w);
+  height: var(--card-w);
+}
+
+/* Your pile's three tallies ("2 ♥", "13 Q♠", "−10 J♦") stack up into the trick's lowest card: it sits lower. */
+@media (max-width: 369.98px) and (max-aspect-ratio: 1/1) {
+  .kit--4.htable .kit4__place--bottom {
+    translate: 0 14px;
+  }
+}
+
+/* A pack in a place (Hearts' Dealer, before the deal) is drawn at the side seats' size. */
+.kit4__place .kit-pack {
+  width: var(--pin-w);
+  height: var(--pin-h);
+  --edge-step: calc(var(--pin-w) * 0.021);
+}
+/* A side Dealer's pack lies further in than their tricks will, so the cards they deal themselves have some way to go
+   (the owner, 2026-12-22). No trick is on the table while it is there. */
+.kit4__place--left > .kit-pack {
+  left: calc(50% + var(--card-w) * 0.5);
+}
+.kit4__place--right > .kit-pack {
+  left: calc(50% - var(--card-w) * 0.5);
+}
+.kit4__slot {
+  position: absolute;
+  width: var(--card-w);
+  height: var(--card-h);
+  translate: -50% -50%;
+  display: grid;
+  place-items: center;
+}
+.kit4__slot--bottom {
+  left: calc(var(--card-w) * 2.34);
+  top: calc(var(--card-w) * 3.64);
+  rotate: -2deg;
+}
+.kit4__slot--left {
+  left: calc(var(--card-w) * 1.49 - var(--spread) * 0.2);
+  top: calc(var(--card-w) * 2.72);
+  rotate: -4deg;
+}
+.kit4__slot--top {
+  left: calc(var(--card-w) * 2.34);
+  top: calc(var(--card-w) * 1.8);
+  rotate: 3deg;
+}
+.kit4__slot--right {
+  left: calc(var(--card-w) * 3.19 + var(--spread) * 0.2);
+  top: calc(var(--card-w) * 2.72);
+  rotate: 5deg;
+}
+
+/* An arc of seats (docs/plans/20-oh-sht.md): the `--others`, four of them at a table of five, across the top in the order play goes round from you, each
+   in a column of its own that stacks, top to bottom, its name, its hand, its bid's line and its strip (the tricks
+   it has won). The outer two columns sit lower by --curve and in toward the middle by --nudge, round the trick,
+   which forms as a pile in a room of its own under the middle ones. Every part is a fixed size in card widths plus
+   constants, so nothing moves when a hand shrinks, a bid is said or a trick is played (rule 1). arc.css
+   says what lies in each part, and arcPile.ts how much room the pile needs. */
+.kit.kit--5 {
+  /* A column is at least 1.3 card widths, and takes its share of the table's width when there is more: on a short
+     phone the cards are sized by the height, and columns sized by the cards left half the width empty while the
+     names were cut. Past 2.2 card widths a column takes three quarters of what is left, up to a card width more,
+     so a wide screen opens the seats out and still keeps them a table. */
+  --col5-fair: calc((100cqw - 8px + var(--nudge) * 2) / var(--others));
+  --col5-w: max(
+    calc(var(--card-w) * var(--col5-least, 1.3)),
+    min(calc(var(--card-w) * 2.2 + clamp(0px, (var(--col5-fair) - var(--card-w) * 2.2) * 0.75, var(--card-w))), var(--col5-fair))
+  );
+  --nudge: calc(var(--card-w) * 0.15);
+  --mid5-w: calc(var(--col5-w) * var(--others) - var(--nudge) * 2);
+  /* The others' backs: smaller than the four-seat tables', so ten fan within a column, clear of the neighbouring
+     column's fan, the outer two nudged in as they are. */
+  --ob-w: calc(var(--card-w) * 0.37);
+  --ob-h: calc(var(--ob-w) * 1.4);
+  /* The outer columns end where the pile can widen (arcPile.ts, KEEP_OUT): 0.36 card widths into the trick's room. */
+  --curve: calc(var(--card-w) * 0.36 + 6px);
+  --backs5-h: calc(var(--card-w) * 0.82);
+  --strip5-h: calc(var(--card-w) * 0.9);
+  /* A middle column: its name (42), its backs, its bid's line (22), its strip, and the gaps between. */
+  --col5-h: calc(var(--name2-h) + 34px + var(--backs5-h) + var(--strip5-h));
+  /* The trick's room (arcPile.ts, ROOM): 3.33 card widths across, 3.06 down, its middle 1.62 below its top. */
+  --trick-top: calc(var(--col5-h) + 6px);
+  --trick-mid-y: calc(var(--trick-top) + var(--card-w) * 1.62);
+  --mid5-h: calc(var(--trick-top) + var(--card-w) * 3.06);
+  --hand-h: calc(20px + (var(--card-h) + var(--card-w) * 0.24) * var(--hs));
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr) var(--mid5-h) var(--actions-row) calc(26px + 4px + var(--hand-h));
+  grid-template-areas: '.' 'middle' 'actions' 'you';
+  gap: 6px;
+  padding: 14px 12px 8px;
+  height: 100%;
+  width: 100%;
+}
+.kit--5 .kit5__middle {
+  grid-area: middle;
+  position: relative;
+  justify-self: center;
+  width: var(--mid5-w);
+  height: var(--mid5-h);
+}
+.kit--5 .kit__actions {
+  grid-area: actions;
+}
+.kit--5 .kit5__you {
+  grid-area: you;
+  padding: 0;
+}
+
+/* A side seat's hand: sideways at the edge */
+.kit-side__card {
+  position: absolute;
+  left: 50%;
+  width: var(--back-across-w);
+  height: var(--back-across-h);
+  translate: -50% -50%;
+}
+.kit-side__card .card {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+/* A side hand laid down face up (Euchre's lay-down loner): upright, so its indexes read, spread down the hand's
+   own reserved height and lying over a kitty that sits below it. */
+.kit-side.kit-laid {
+  z-index: 2;
+}
+
+/* The ends stay where the stack always stood, at the edge; the middle bows in by the curl's depth (fanStyle's y at
+   the ends). */
+.kit-side {
+  --fan-bow: calc((var(--n, 1) - 1) * (var(--n, 1) - 1) * 0.00155);
+}
+.kit-side.kit-laid .kit-side__card {
+  rotate: 0deg;
+}
+.kit-side--left:not(.kit-laid) .kit-side__card {
+  rotate: calc(90deg + var(--fan-r, 0deg));
+  translate: calc(-50% + var(--card-w) * (var(--fan-bow) - var(--fan-y, 0))) -50%;
+}
+.kit-side--right:not(.kit-laid) .kit-side__card {
+  rotate: calc(90deg - var(--fan-r, 0deg));
+  translate: calc(-50% - var(--card-w) * (var(--fan-bow) - var(--fan-y, 0))) -50%;
+}
+
+/* A seat's name */
+.kit-name {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 26px;
+  flex: none;
+  white-space: nowrap;
+}
+
+/* A seat's chips: a line of their own under the name, held whether or not any is showing, so a chip arriving moves
+   nothing (rule 1) and a side seat's name never needs the middle's room. A side seat's line runs from the table's
+   edge, like its name; yours sits beside *You*, which stays centred. */
+.kit-name--chips {
+  display: grid;
+  grid-template-columns: auto auto;
+  grid-template-areas: 'name puck' 'chips chips';
+  justify-content: center;
+  align-items: center;
+  column-gap: 6px;
+  row-gap: 2px;
+}
+.kit-name--chips > .kit-name__text {
+  grid-area: name;
+}
+.kit-name--chips > .kit-puck {
+  grid-area: puck;
+}
+.kit-name__chips {
+  grid-area: chips;
+  height: 22px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  white-space: nowrap;
+}
+:is(.kit4__left, .kit3__name--left) .kit-name--chips {
+  justify-content: start;
+  justify-items: start;
+}
+:is(.kit4__left, .kit3__name--left) .kit-name__chips {
+  justify-content: flex-start;
+}
+:is(.kit4__right, .kit3__name--right) .kit-name--chips {
+  justify-content: end;
+  justify-items: end;
+}
+:is(.kit4__right, .kit3__name--right) .kit-name__chips {
+  justify-content: flex-end;
+}
+:is(.kit4__you, .kit3__you, .kit5__you) .kit-name--chips {
+  display: flex;
+  height: 26px;
+}
+:is(.kit4__you, .kit3__you, .kit5__you) .kit-name__chips {
+  position: absolute;
+  left: calc(100% + 6px);
+  top: 2px;
+  justify-content: flex-start;
+}
+.kit-name__text {
+  padding: 2px 8px;
+  border-radius: 12px;
+}
+
+/* An AI's name says its level: Gary (Hard). Every level's label sits in one cell and only the
+   shown one is visible, so the name holds the width of its widest and a change moves nothing (rule 1). */
+.kit-name__text--ai {
+  position: relative;
+  /* Room for the dots inside the name's own box: a seat's label shows all it holds (the shell probe). */
+  padding-bottom: 6px;
+}
+:root:not([data-texture='wood']) .felt .table .kit-name__text--ai.kit-name__text--waiting {
+  box-shadow: none;
+}
+.felt .table .kit-name__text--waiting {
+  box-shadow: none;
+}
+.felt .table button.kit-name__text--ai:focus-visible {
+  outline: none;
+}
+.kit-name__labels {
+  display: inline-grid;
+}
+.felt .table .kit-name__text--ai .kit-name__labels::before {
+  content: '';
+  position: absolute;
+  inset: -2px -8px;
+  border-radius: 12px;
+  pointer-events: none;
+}
+.felt .table button.kit-name__text--ai:focus-visible .kit-name__labels::before {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  outline-color: var(--on-surface);
+}
+.felt .table .kit-name__text--ai .kit-name__labels {
+  position: relative;
+  --seat-edge: -8px;
+}
+:root:not([data-texture='wood']) .felt .table .kit-name__text--ai.kit-name__text--waiting .kit-name__labels::before {
+  box-shadow: none;
+}
+
+/* The seat the table is waiting on: one stroke round the visible name, a person's in the middle of its box, an
+   AI's round its first line. Drawn inward from its bounds, inside the name's own box, so it takes no room and
+   shows whole where an ancestor clips the overflow. */
+.felt .table :is(.kit-name__text--waiting:not(.kit-name__text--ai), .kit-name__text--ai.kit-name__text--waiting .kit-name__labels)::after {
+  content: '';
+  display: block;
+  position: absolute;
+  box-sizing: border-box;
+  inset: 50% calc(var(--seat-edge) + var(--seat-mark-inset)) auto;
+  height: var(--seat-mark-h);
+  width: auto;
+  translate: 0 -50%;
+  background: none;
+  border: 0;
+  border-radius: 999px;
+  box-shadow: inset 0 0 0 2px var(--turn-ink, var(--accent));
+  pointer-events: none;
+  z-index: 1;
+}
+.kit-name__label {
+  grid-area: 1 / 1;
+  display: grid;
+  line-height: 1.1;
+  text-align: center;
+}
+
+/* Two lines' height for every seat but yours, whoever sits there: a person's one-line name is centred in it. */
+.kit-name--two {
+  height: auto;
+}
+.kit-name--two > .kit-name__text {
+  box-sizing: border-box;
+  min-height: var(--name2-h);
+  display: inline-flex;
+  align-items: center;
+}
+/* A person's one line is centred by its line height, not as a flex item, whose text can't end in an ellipsis. */
+.kit-name--two > .kit-name__text:not(.kit-name__text--ai) {
+  display: block;
+  line-height: calc(var(--name2-h) - 4px);
+}
+/* Clipped a little outside its box, so the ring round a name being waited on is drawn whole. */
+.felt .table :is(.kit3__name, .kit4__left, .kit4__right, .kit4__top) .kit-name__text:not(.kit-name__text--ai) {
+  overflow: clip;
+  overflow-clip-margin: 14px;
+}
+.kit-name__label--off {
+  visibility: hidden;
+}
+
+/* A side seat's name is set from the table's edge: its label hugs that edge, not the middle of its widest. */
+:is(.kit4__left, .kit3__name--left) .kit-name__label {
+  justify-self: start;
+  text-align: left;
+}
+:is(.kit4__right, .kit3__name--right) .kit-name__label {
+  justify-self: end;
+  text-align: right;
+}
+
+/* The level: secondary to the name. */
+.kit-name__level {
+  font-weight: 500;
+  opacity: 0.72;
+}
+
+/* The name is the seat: an AI's level leaves the felt during play (seating and the table sheet keep it)... */
+.felt .table .kit-name__level {
+  visibility: hidden;
+}
+
+/* ...except for a moment after a tap moves the AI on (the dots are showing), and under a pointer or keyboard
+   focus: the level it just changed to is said where the name is, in the line the name keeps reserved for it. */
+.felt .table .kit-name__text--ai:has(.kit-name__dots--on) .kit-name__label:not(.kit-name__label--off) .kit-name__level,
+.felt .table .kit-name__text--pick:focus-visible .kit-name__label:not(.kit-name__label--off) .kit-name__level {
+  visibility: visible;
+}
+
+@media (hover: hover) {
+  .felt .table .kit-name__text--pick:hover .kit-name__label:not(.kit-name__label--off) .kit-name__level {
+    visibility: visible;
+  }
+}
+
+.felt .table .kit-name__text--ai .kit-name__level {
+  position: absolute;
+  left: 50%;
+  translate: -50% 0;
+  width: max-content;
+  top: 100%;
+  white-space: nowrap;
+}
+.felt .table :is(.kit4__left, .kit3__name--left) .kit-name__text--ai .kit-name__level {
+  left: 0;
+  translate: none;
+}
+.felt .table :is(.kit4__right, .kit3__name--right) .kit-name__text--ai .kit-name__level {
+  left: auto;
+  right: 0;
+  translate: none;
+}
+
+/* An AI's level, when a tap or a pointer shows it, is said on a HUD chip (card stock, thin dark edge) hanging off
+   the name, above anything on the felt, never as dim ink over the cards. It takes no room of its own: the name's
+   box is unchanged (rule 1). */
+.felt .table .kit-name__text--ai .kit-name__label:not(.kit-name__label--off) .kit-name__level {
+  font-family: var(--font);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: 0.01em;
+  padding: 3px 7px 4px;
+  margin-top: 3px;
+  background: #fbf7ec;
+  color: #1d1a16;
+  opacity: 1;
+  text-shadow: none;
+  border-radius: 4px;
+  box-shadow: 0 0 0 1px rgba(22, 20, 18, 0.82), 0 1px 3px rgb(0 0 0 / 0.3);
+  z-index: 2;
+}
+
+/* A player taps it to move the AI on: a button that looks like the name it is. */
+button.kit-name__text {
+  border: 0;
+  background: none;
+  margin: 0;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+button.kit-name__text:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.felt .kit-name__text {
+  font: var(--type-name);
+}
+
+/* The name keeps its ordinary ink when the turn changes: the ring, not a change of type or shadow, carries the
+   state. */
+:root:not([data-texture='wood']) .felt .table .kit-name__text {
+  color: var(--on-surface);
+  text-shadow: var(--ink-shadow);
+}
+
+/* The waiting ring's geometry. An AI's visible line is .kit-name__labels, not its two-line box, and the box's 8px
+   side padding is the ring's room. --seat-edge is the distance from the visible line to the outside of the name's
+   box, not more padding. */
+.felt .table .kit-name__text {
+  --seat-edge: 0px;
+  --seat-mark-h: 1.625rem;
+  --seat-mark-inset: 0px;
+}
+.felt .table .kit-name__text:not(.kit-name__text--ai) {
+  position: relative;
+}
+
+/* The ring as the turn's clock (turnClock.ts): an element of its own in the resting ring's place, which it stands in
+   for, so it can start where the wait already is. It knocks twice, like knuckles on the table, then empties from the
+   top while a number counts. Nothing beside it moves. */
+.felt .table .kit-name__text--clocked.kit-name__text--clocked.kit-name__text--clocked::after {
+  content: none;
+}
+.kit-name__clock {
+  position: absolute;
+  box-sizing: border-box;
+  inset: 50% calc(var(--seat-edge) + var(--seat-mark-inset)) auto;
+  height: var(--seat-mark-h);
+  translate: 0 -50%;
+  border-radius: 999px;
+  box-shadow: inset 0 0 0 2px var(--turn-ink, var(--accent));
+  pointer-events: none;
+  z-index: 1;
+}
+.kit-name__clock--knock {
+  animation: ring-knock 2.2s linear infinite;
+}
+@property --ring-left {
+  syntax: '<number>';
+  inherits: false;
+  initial-value: 1;
+}
+.kit-name__clock--count {
+  --ring-left: 0;
+  mask: conic-gradient(from 0deg, transparent calc((1 - var(--ring-left)) * 1turn), #000 0);
+  animation: ring-out 10s linear;
+}
+@keyframes ring-knock {
+  0%, 4%, 16%, 18%, 30%, 100% {
+    scale: 1;
+    animation-timing-function: ease-out;
+  }
+  10%, 24% {
+    scale: 1.07 1.24;
+    animation-timing-function: ease-in;
+  }
+}
+@keyframes ring-out {
+  from {
+    --ring-left: 1;
+  }
+  to {
+    --ring-left: 0;
+  }
+}
+/* On the ring's end, within the little a name shows outside its box (its clip margin, 14px). */
+.kit-name__left {
+  position: absolute;
+  top: 50%;
+  left: -13px;
+  translate: 0 -50%;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font: 700 0.6875rem/1 var(--font);
+  font-variant-numeric: tabular-nums;
+  text-shadow: none;
+  color: var(--on-accent);
+  background: var(--turn-ink, var(--accent));
+  pointer-events: none;
+  z-index: 2;
+}
+/* Before the name, clear of the Dealer's puck after it; but a seat at the table's left edge has no room there. */
+:is(.kit4__left, .kit3__name--left) .kit-name__left {
+  left: auto;
+  right: -13px;
+}
+:is(.kit4__left, .kit3__name--left) .kit-name__text--clocked {
+  z-index: 1;
+}
+
+/* A seat changing hands: its name turns over (Kit.tsx, useTurnOver). */
+.kit-name__text--shut {
+  animation: name-shut 240ms ease-in both;
+}
+.kit-name__text--open {
+  animation: name-shut 240ms ease-in reverse;
+}
+@keyframes name-shut {
+  to {
+    scale: 1 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .kit-name__text--shut,
+  .kit-name__text--open {
+    animation: none;
+  }
+  .kit-name__clock--knock {
+    animation-name: ring-press;
+  }
+  @keyframes ring-press {
+    0%, 4%, 16%, 18%, 30%, 100% {
+      box-shadow: inset 0 0 0 2px var(--turn-ink, var(--accent));
+    }
+    10%, 24% {
+      box-shadow: inset 0 0 0 4px var(--turn-ink, var(--accent));
+    }
+  }
+}
+
+/* Keyboard focus is not a turn: neutral ink, not the colour kept for the turn. */
+.felt .table button.kit-name__text:not(.kit-name__text--ai):focus-visible {
+  outline-color: var(--on-surface);
+}
+/* For a moment after a tap: how many levels there are, and where this one is. */
+.kit-name__dots {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 1px;
+  display: flex;
+  justify-content: center;
+  gap: 3px;
+  opacity: 0;
+  transition: opacity 180ms;
+  pointer-events: none;
+}
+.kit-name__dots--on {
+  opacity: 1;
+}
+.kit-name__dots i {
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--on-surface) 32%, transparent);
+}
+
+/* The dots say where the level sits among three; with the level on a chip they are only noise under the name. */
+.felt .table .kit-name__text--ai .kit-name__dots {
+  visibility: hidden;
+}
+.kit-name__dots i.kit-name__dot--on {
+  background: var(--on-surface);
+}
+
+/* The Dealer's puck: a physical button on the table (Realism), ivory, not the accent. */
+.kit-puck {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: radial-gradient(circle at 40% 35%, #fff, #e9e6de);
+  color: #222;
+  font-size: 11px;
+  font-weight: 800;
+  box-shadow: var(--elev-2);
+  flex: none;
+}
+
+/* Every hand is your fan turned to face the middle: across is your fan upside down, each side is your fan turned a
+   quarter, the middle card nearest the trick and the ends curling away. */
+.kit-backs {
+  display: flex;
+  justify-content: center;
+  height: var(--back-across-h);
+  /* Reserved for thirteen, so the seat never reflows as the hand shrinks. */
+  min-width: calc(var(--back-across-w) * (1 + 12 * 0.22));
+  rotate: 180deg;
+}
+.kit-backs .card {
+  width: var(--back-across-w);
+  height: var(--back-across-h);
+  margin-left: calc(var(--back-across-w) * -0.78);
+  transform-origin: 50% 320%;
+  rotate: var(--fan-r, 0deg);
+}
+.kit-backs .card:first-child {
+  margin-left: 0;
+}
+
+/* Your hand: one even arc */
+.kit .hand {
+  padding-top: 20px;
+}
+.kit .hand .card {
+  transform-origin: 50% 100%;
+  rotate: var(--fan-r, 0deg);
+  translate: 0 calc(var(--card-w) * var(--fan-y, 0));
+}
+
+/* The trick: one slot per seat, a played card a few degrees off square */
+.kit-trick {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 8px;
+  height: calc(var(--card-h) + 24px);
+}
+.kit-trick__slot {
+  transition: transform 0.25s ease;
+}
+.kit-trick__slot--across {
+  translate: 0 -8px;
+  rotate: -4deg;
+}
+.kit-trick__slot--you {
+  translate: 0 8px;
+  rotate: 3deg;
+}
+
+/* The pack and the stock */
+.kit-pack {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: var(--card-w);
+  height: var(--card-h);
+  translate: -50% -50%;
+  /* One band of card edges on the pack's side: a full 52 is about a quarter of a card's width thick. */
+  --edge-step: calc(var(--card-w) * 0.021);
+  /* Down the screen, and the way the side steps (down and a little left), in the pack's own axes: a turned pack says
+     them again below, or its thickness and shadow would turn with it. */
+  --down-x: 0;
+  --down-y: 1;
+  --side-x: -0.45;
+  --side-y: 1;
+}
+.kit-pack__card,
+.kit-pack__side {
+  position: absolute;
+  inset: 0;
+}
+.kit-pack__side {
+  border-radius: 7% / 5%;
+  background: var(--edge-a);
+}
+.kit-pack__card .card,
+.kit-pile__card .card,
+.kit-heap__card .card,
+.kit-pins__card .card {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+/* A trick laid on another settles onto it: the one beneath loses its shadow gently, not on the frame it is covered. */
+.kit-pile__card .card {
+  transition: box-shadow 200ms ease;
+}
+
+/* A card low in a stack keeps only its contact line (Foundations → Elevation). */
+.kit-flat .card {
+  box-shadow: var(--elev-flat);
+}
+
+/* The card on offer: almost centred on the stock, a few degrees off square. */
+.kit-pack .stock__faceup {
+  position: absolute;
+  inset: 0;
+  translate: 2px -3px;
+  rotate: 4deg;
+  z-index: 5;
+}
+.kit-pack .stock__faceup .card {
+  position: absolute;
+  inset: 0;
+}
+.kit .kit__seat .hand {
+  flex: none;
+  width: 100%;
+  /* Room for the arc: the fan's ends sit lower than its middle. Reserved, so an empty hand keeps it (rule 1). */
+  padding-bottom: calc(var(--card-w) * 0.24);
+  height: var(--hand-h);
+  min-height: var(--hand-h);
+}
+
+/* Won tricks, face down */
+.kit-pile {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: var(--pile-w);
+  height: var(--pile-h);
+  translate: -50% -50%;
+}
+
+/* A won pile is one packet: the cards nearly squared, crosswise tricks still crosswise. */
+.kit-pile__card {
+  position: absolute;
+  inset: 0;
+  rotate: calc(var(--cross) * 90deg);
+  translate: calc(var(--ti) * 0.3px + var(--j) * 0.5px) calc(var(--ti) * -0.45px - var(--j) * 0.4px);
+}
+
+/* Every seat's tricks lie on its own left, so a pile is never mistaken for the neighbour's: yours toward
+   screen-left, the seat across toward screen-right (its left). The Dealer's pack sits on their right. */
+.kit__place--you .kit-pile {
+  left: calc(50% - var(--card-w) * 1.1);
+}
+.kit__place--across .kit-pile {
+  left: calc(50% + var(--card-w) * 1.1);
+}
+.kit__place--you > .kit-pack {
+  left: calc(50% + var(--card-w) * 1.1);
+}
+.kit__place--across > .kit-pack {
+  left: calc(50% - var(--card-w) * 1.1);
+}
+
+/* Two-seat tables (German Whist, Schnapsen): the Dealer's pack waits in its tricks' place, a row shorter than a
+   card, at a pile's size, as the four-seat tables' pack does. At a card's size it stood into the action row and
+   butted Deal. */
+.kit .kit__place > .kit-pack {
+  width: var(--pin-w);
+  height: var(--pin-h);
+  --edge-step: calc(var(--pin-w) * 0.021);
+}
+
+/* A side seat's pack lies turned towards its Dealer, as they would square it in front of them: Hearts' and
+   Euchre's East and West, Ninety-Nine's two side seats. A pack with a face on it (Euchre's offer) stays upright,
+   to be read. Deals leave it, and hands gather to it, at the angle it lies (useTableMotion, useHandEnd). */
+:is(.kit4__place--left, .ekitty--left, .nnspot--bid-1) > .kit-pack:not(:has(> .card, > :not(.kit-pack__side, .kit-pack__card))) {
+  rotate: 90deg;
+  --down-x: 1;
+  --down-y: 0;
+  --side-x: 1;
+  --side-y: 0.45;
+}
+:is(.kit4__place--right, .ekitty--right, .nnspot--bid-2) > .kit-pack:not(:has(> .card, > :not(.kit-pack__side, .kit-pack__card))) {
+  rotate: -90deg;
+  --down-x: -1;
+  --down-y: 0;
+  --side-x: -1;
+  --side-y: -0.45;
+}
+
+/* The phase label (PhaseLabel in Kit.tsx): the felt's empty middle saying what the table is doing. Under
+   everything, so cards cover it and taps pass through; in the surface's own ink, as all writing on the felt is. */
+.kit-phase {
+  position: absolute;
+  translate: -50% -50%;
+  display: grid;
+  justify-items: center;
+  gap: calc(var(--card-w) * 0.04);
+  width: max-content;
+  max-width: calc(var(--card-w) * 5);
+  pointer-events: none;
+  text-align: center;
+  color: var(--text);
+}
+.kit-phase__main {
+  font-size: max(0.95rem, calc(var(--card-w) * 0.28));
+  font-weight: 650;
+  line-height: 1.1;
+  white-space: nowrap;
+}
+.kit-phase__note {
+  max-width: 100%;
+  font-size: max(0.72rem, calc(var(--card-w) * 0.16));
+  line-height: 1.2;
+  color: var(--text-dim);
+  /* A sentence may take two lines, balanced, rather than lose its end. */
+  text-wrap: balance;
+}
+
+/* Four seats: on the trick's centre, level with the middle of the side hands, which is where the trick will lie
+   once play starts. */
+.kit--4 .kit-phase {
+  left: calc(var(--card-w) * 2.34);
+  top: var(--side-mid);
+}
+
+/* Euchre's bidding: a side Dealer's upcard lies on that line, so its label sits above the trick's centre, between
+   the place across and the side places. */
+.kit--4.etable .kit-phase {
+  top: calc(var(--card-w) * 1.6);
+}
+
+/* Three seats: below the trick's centre, between the left seat's bid (down to 2.6 card widths) and yours (from
+   3.6), so the sealed bids never cover it; a little nearer the left seat's than yours. */
+.kit--3 .kit-phase {
+  left: calc(var(--card-w) * 2.41);
+  top: calc(var(--card-w) * 2.98);
+}
+
+/* The arc of seats: on the trick's room, which is empty while bids are said. */
+.kit--5 .kit-phase {
+  left: calc(var(--mid5-w) / 2);
+  top: var(--trick-mid-y);
+}
+
+/* A north Dealer's offer lies where Euchre's bidding label sits, so with the offer across the table the label is
+   printed below it, in the empty trick. */
+.kit--4.etable:has(.kit4__place--top .eoffer) .kit-phase {
+  top: calc(var(--side-mid) + var(--card-w) * 0.6);
+}
+
+/* A pile's tallies (docs/design.md → pile chips), stacked on top of the pile, centred on it: ivory, like the trump
+   chip and the cards they count. A side seat's place is too narrow for a row, so every place stacks them. */
+.kit-tallies {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  pointer-events: none;
+}
+.tally {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 2px;
+  height: 16px;
+  padding: 0 5px;
+  background: var(--card-face);
+  color: var(--card-black);
+  font: 600 0.6875rem/16px var(--font);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.tally__value {
+  font-weight: 700;
+}
+.tally--H :is(.tally__value, .tally__suit),
+.tally--D :is(.tally__value, .tally__suit) {
+  color: var(--card-red);
+}
+:root[data-colours='four'] .tally--D :is(.tally__value, .tally__suit) {
+  color: var(--card-blue);
+}
+:root[data-colours='four'] .tally--C :is(.tally__value, .tally__suit) {
+  color: var(--card-green);
+}
+
+/* Face-up groups, pinned at the lower-left corner */
+.kit-pins {
+  position: absolute;
+  inset: 0 4px;
+}
+.kit-pins__group {
+  --col: var(--c6);
+  --row: var(--r6);
+  position: absolute;
+  left: calc(var(--col) * (100% / var(--per-row)));
+  top: calc(var(--row) * var(--pin-row));
+  width: var(--pin-w);
+  height: var(--pin-h);
+  translate: var(--dx) var(--dy);
+  z-index: calc(var(--row) * 10 + var(--col));
+}
+
+/* German Whist's rows of seven on a phone; and on a screen wider than tall, one row of thirteen, filled from its
+   middle. */
+.kit--2.gwtable .kit-pins__group {
+  --col: var(--c7);
+  --row: var(--r7);
+}
+
+@media (min-aspect-ratio: 1/1) {
+  .kit.kit--2 .kit-pins__group {
+    --col: var(--c13);
+    --row: 0;
+  }
+}
+
+/* German Whist's won tricks sit in the middle of their columns, so the row is centred on the felt (a pair fans to
+   about 1.4 pin widths; the legibility floor keeps every column wider than that). */
+.gwtable .kit-pins__group {
+  left: calc(var(--col) * (100% / var(--per-row)) + (100% / var(--per-row) - var(--pin-w) * 1.4) / 2);
+}
+.kit-pins__card {
+  position: absolute;
+  left: calc(var(--j) * var(--pin-w) * 0.265);
+  top: 0;
+  width: var(--pin-w);
+  height: var(--pin-h);
+  transform-origin: 0 100%;
+  rotate: calc(var(--tilt) - 1deg + var(--j) * 13deg);
+}
+.kit-pins__card .card {
+  transition: opacity 320ms ease;
+}
+.kit-pins__card .card--back,
+.kit-pins--down .kit-pins__card .card:not(.card--back) {
+  opacity: 0;
+}
+.kit-pins--down .kit-pins__card .card--back {
+  opacity: 1;
+}
+
+/* A heap swept aside */
+.kit-heap {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: var(--pile-w);
+  height: var(--pile-h);
+  translate: -50% -50%;
+}
+.kit-heap__card {
+  position: absolute;
+  inset: 0;
+  translate: var(--hx) var(--hy);
+  rotate: var(--hr);
+}
+
+/* Ironic confetti, for a lay-down loner (Confetti.tsx); game over has its own (gameover.css). */
+.laydown-confetti {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 0;
+  height: 0;
+  z-index: 30;
+  pointer-events: none;
+}
+.laydown-confetti__piece {
+  position: absolute;
+  left: -3px;
+  top: -2px;
+  width: 6px;
+  height: 4px;
+  border-radius: 1px;
+  opacity: 0;
+  animation: laydown-burst 2600ms cubic-bezier(0.2, 0.7, 0.3, 1) var(--delay) forwards;
+}
+
+/* Up and out, a slow spin, and then it gives up and drifts down. */
+@keyframes laydown-burst {
+  0% {
+    opacity: 1;
+    translate: 0 0;
+    rotate: 0deg;
+  }
+  35% {
+    opacity: 1;
+    translate: var(--dx) var(--dy);
+  }
+  100% {
+    opacity: 0;
+    translate: calc(var(--dx) * 1.3) calc(var(--dy) + 70px);
+    rotate: var(--spin);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .laydown-confetti {
+    display: none;
+  }
+}
+
+/* Fewer words on short screens: the seat across says its name and level on one line, Chuck Medium, and
+   gives its second line's height back to the cards. The side seats keep two lines: theirs hang over the middle's
+   band and cost the cards nothing. */
+@media (max-height: 720px) {
+  .kit.kit--2,
+  .kit.kit--4 {
+    --name2-h: 22px;
+  }
+  :is(.kit4__top, .table__row--opp, .snseat--top) .kit-name__label {
+    grid-auto-flow: column;
+    justify-content: center;
+    column-gap: 0.3em;
+  }
+}
+
+/* An AI's focus ring hugs the name: the name's box still holds the level's line (two lines, rule 1), so the ring
+   is drawn round the name alone. Nothing moves: only the drawing changes. */
+.felt .table .kit-name__text--ai .kit-name__label {
+  position: relative;
+}
+
+/* A side or top seat's name clips to its column for the ellipsis; while the level shows, its chip hangs outside. */
+.felt .table .kit-name__text--ai:has(.kit-name__dots--on),
+.felt .table .kit-name__text--pick:focus-visible {
+  z-index: 30;
+  overflow: visible;
+}
+
+@media (hover: hover) {
+  .felt .table .kit-name__text--pick:hover {
+    z-index: 30;
+    overflow: visible;
+  }
+}
+
+/* Hearts' trick: the slot holds the place and its angle; only the paper inside it has a pose, a pixel or so and a
+   degree or so, stable for that card in that trick (HeartsTable.tsx, restPose). */
+.htrick__paper {
+  position: relative;
+  width: var(--card-w);
+  height: var(--card-h);
+  transform-origin: center;
+  translate: var(--pose-x, 0px) var(--pose-y, 0px);
+  rotate: var(--pose-r, 0deg);
+}
+
+/* A hand across turned to face the middle: each place is a wrapper the size of a back, carrying the fan's angle. */
+.kit-backs > .kit-deal-back {
+  position: relative;
+  flex: 0 0 var(--back-across-w);
+  width: var(--back-across-w);
+  height: var(--back-across-h);
+  margin-left: calc(var(--back-across-w) * -0.78);
+  transform-origin: 50% 320%;
+  rotate: var(--fan-r, 0deg);
+}
+.kit-backs > .kit-deal-back:first-child {
+  margin-left: 0;
+}
+.kit-backs > .kit-deal-back > .card {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  rotate: none;
+}
+
+/* The table's layers: real objects always lie under the HUD. Objects (cards, hands, packs, piles, the trick) lie
+   at z 4 or under; every card in flight is at 5, in the stage's own flights layer (Motion.tsx); the HUD (names,
+   chips, tallies, the puck, labels, buttons) is at 6, over anything that moves. A HUD element counts only if no
+   object's layer holds it: a container that holds both makes no layer of its own (no translate, isolation or
+   z-index), so each keeps its own tier. The origins probe checks the order. */
+.stage {
+  --z-flight: 5;
+  --z-hud: 6;
+}
+.stage :is(.kit-name, .kit-puck, .kit-phase, .kit-tallies, .kit-trumpspot, .kit__actions, .kit3__names, .eseat__label, .hseat__label, .hbroken, .nntrump, .kit5__trump, .chip.osbid, .takeseat) {
+  z-index: var(--z-hud);
+}
+
+/* A side column moved in from the edge by its own place, not a translate, so it makes no layer of its own: its
+   name rises to the HUD, its hand stays with the objects. */
+.kit--4 .kit4__left {
+  translate: none;
+  left: var(--edge-in);
+  z-index: auto;
+}
+.kit--4 .kit4__right {
+  translate: none;
+  left: calc(-1 * var(--edge-in));
+  z-index: auto;
+}
+
+/* The pinned groups stack among themselves, as one object. */
+.kit-pins {
+  isolation: isolate;
+}
+
+/* The HUD's chips: writing on the felt is plain ink, and one card-stock label serves anything that shows a suit. */
+.felt .chip {
+  background: none;
+  border: 0;
+  padding: 0 2px;
+  color: var(--on-surface);
+  font: var(--type-label);
+  text-shadow: var(--ink-shadow);
+}
+:root:not([data-texture='wood']) .felt .kit .status__text {
+  text-shadow: var(--ink-shadow);
+}
+.felt .table [data-seat='1'] {
+  --crinkle-at: -90px -40px;
+}
+.felt .table [data-seat='2'] {
+  --crinkle-at: -150px -10px;
+}
+.felt .table [data-seat='3'] {
+  --crinkle-at: -30px -80px;
+}
+.felt .table [data-seat='4'] {
+  --crinkle-at: -200px -60px;
+}
+.kit--4 .kit4__top,
+.kit--4 .kit4__you {
+  position: relative;
+}
+.kit-tallies {
+  translate: calc(-50% + var(--pile-lift, 0) * 0.6px) calc(-50% - var(--pile-lift, 0) * 0.8px);
+}
+
+/* One HUD chip: every chip on the felt is card stock with a thin dark edge, so it reads over the felt, a back or a
+   face-up card alike; writing on the table (names, phase, "revealed") stays ink. The edge is drawn, not a border,
+   so no chip changes size. */
+.felt :is(.tally, .trumpchip, .chip.osbid, .chip.nnbid__chip, .gwstock__count, .stock__count) {
+  background: #fbf7ec;
+  color: #1d1a16;
+  text-shadow: none;
+  border-radius: 4px;
+  box-shadow: 0 0 0 1px rgba(22, 20, 18, 0.82), 0 1px 2px rgb(0 0 0 / 0.22);
+}

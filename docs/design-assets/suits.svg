@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+  <!-- The four suits as drawn shapes, 100×100 each (docs/design.md, Cards). -->
+  <symbol id="S" viewBox="0 0 100 100"><path d="M50 4 C78 30 95 44 95 60 C95 75 83 84 70 84 C61 84 55 80 52 74 C53 84 57 92 66 97 L34 97 C43 92 47 84 48 74 C45 80 39 84 30 84 C17 84 5 75 5 60 C5 44 22 30 50 4 Z"/></symbol>
+  <symbol id="H" viewBox="0 0 100 100"><path d="M50 90 C20 66 5 47 5 29 C5 14 17 5 30 5 C40 5 47 11 50 19 C53 11 60 5 70 5 C83 5 95 14 95 29 C95 47 80 66 50 90 Z"/></symbol>
+  <symbol id="D" viewBox="0 0 100 100"><path d="M50 3 Q68 30 88 50 Q68 70 50 97 Q32 70 12 50 Q32 30 50 3 Z"/></symbol>
+  <symbol id="C" viewBox="0 0 100 100"><path d="M30 27 A20 20 0 1 0 70 27 A20 20 0 1 0 30 27 Z M7 59 A20 20 0 1 0 47 59 A20 20 0 1 0 7 59 Z M53 59 A20 20 0 1 0 93 59 A20 20 0 1 0 53 59 Z M40 40 L40 62 L60 62 L60 40 Z M47 60 C47 80 42 90 34 97 L66 97 C58 90 53 80 53 60 Z"/></symbol>
+</svg>

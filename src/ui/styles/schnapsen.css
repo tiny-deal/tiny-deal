@@ -1,0 +1,85 @@
+/* SPDX-License-Identifier: AGPL-3.0-or-later */
+/* tiny-deal · Schnapsen's own pieces. The table is the kit's two seats (kit.css); what only Schnapsen has lives
+   here: the talon with its trump card crosswise under it, and the row of things you can do on your lead. */
+
+/* The trump card lies crosswise under the talon with only its index showing (docs/design.md → The table and
+   motion), the way it lies at a real table. The talon sits a little left of the stock's middle to leave it the
+   room. */
+.sntalon .kit-pack,
+.sntalon__spot {
+  left: calc(50% - var(--card-w) * 0.3);
+}
+/* Where the pack is set down, held before it is there, so it lands exactly where it will lie. */
+.sntalon__spot {
+  position: absolute;
+  top: 50%;
+  width: var(--card-w);
+  height: var(--card-h);
+  translate: -50% -50%;
+  visibility: hidden;
+}
+
+/* Trump's chip on the talon, where it lies (kit.css → kit-trumpspot). */
+.kit.sntable .kit-trumpspot {
+  left: calc(var(--card-w) * 0.55);
+}
+.sntalon__trump {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: var(--card-w);
+  height: var(--card-h);
+  translate: calc(-50% + var(--card-w) * 0.46) -50%;
+  rotate: 90deg;
+  z-index: -1;
+}
+.sntalon__trump .card {
+  position: absolute;
+  inset: 0;
+}
+
+/* Closed: turned face down and laid on top of the talon, still crosswise. */
+.sntalon__trump--closed {
+  translate: -50% -50%;
+  z-index: 2;
+}
+.sntalon__trump {
+  transition: translate 420ms cubic-bezier(0.3, 0.8, 0.3, 1);
+}
+.sntalon__flip {
+  position: absolute;
+  inset: 0;
+  transform-style: preserve-3d;
+  transition: transform 420ms cubic-bezier(0.3, 0.8, 0.3, 1);
+}
+.sntalon__trump--closed .sntalon__flip {
+  transform: rotateY(180deg);
+}
+.sntalon__face,
+.sntalon__back {
+  position: absolute;
+  inset: 0;
+  backface-visibility: hidden;
+}
+.sntalon__back {
+  transform: rotateY(180deg);
+}
+
+/* Once the trump card is drawn, the suit stays on the table where the talon was. */
+.snactions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: nowrap;
+  justify-content: center;
+}
+
+/* Legibility floor for the five-card fan (rule 6): each card's sliver clears its index. */
+.snhand {
+  min-width: calc(var(--card-w) * 3 + 40px);
+}
+.snhand .card {
+  margin-left: calc(min(var(--hand-step) * 1.6, (100% - var(--card-w)) / 4) - var(--card-w));
+}
+.snhand .card:first-child {
+  margin-left: 0;
+}

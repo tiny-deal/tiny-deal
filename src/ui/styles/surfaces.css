@@ -1,0 +1,302 @@
+/* SPDX-License-Identifier: AGPL-3.0-or-later */
+/* tiny-deal · The surfaces (src/ui/surfaces.ts; docs/design.md → Surfaces): what each table is made of and what is
+   printed on it, under everything: the stage (z 1) paints over it, so a card never sits under a decoration.
+   .lookpreview is the small table in the Look settings. */
+
+/* The printed rule: one thin line in the surface's own print colour, set in from the edge round the whole felt,
+   band included, square like the flush felt. It is ::before so it paints below the band and the stage, which are
+   positioned after it. */
+.felt::before {
+  content: '';
+  position: absolute;
+  inset: 6px;
+  pointer-events: none;
+  border: 1px solid var(--print);
+  border-image: none;
+  border-radius: 0;
+  opacity: 0.55;
+}
+
+/* The household tables are bare, and casino red has its frame instead. */
+:root[data-printed='none'] .felt::before,
+:root[data-printed='frame'] .felt::before,
+:root[data-printed='none'] .lookpreview::before,
+:root[data-printed='frame'] .lookpreview::before {
+  display: none;
+}
+
+/* Casino red: a gilt border drawn along the edge. In CSS pixels: the outer rule's centre at 2.5, the inner rule's
+   at 7.5, the corners 56 x 56 and almost entirely transparent. The frame is independent of the band, the stage and
+   the card fit. */
+:root[data-surface='casino'] {
+  --casino-gilt: #dfbe78;
+  --casino-fine: #c99c58;
+  /* Top-left corner, mirrored for the other three. The long curls run along the two rules instead of curling
+     inward across the wordmark or gear. No filled corner panel. */
+  --casino-corner: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='56' height='56' viewBox='0 0 56 56'%3E%3Cg fill='none' stroke='%23dfbe78' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath stroke-width='1.25' d='M56 2.5H11Q2.5 2.5 2.5 11V56'/%3E%3Cpath stroke='%23c99c58' stroke-width='.85' d='M56 7.5H43C37 7.5 35 4.5 30 4.5S23 7.5 18 7.5H11Q7.5 7.5 7.5 11V18C7.5 23 4.5 25 4.5 30S7.5 37 7.5 43V56'/%3E%3Cpath stroke-width='.9' d='M12 5.1C17.8 3.4 20.8 4.3 20.8 6.5C20.8 8.7 17 8.5 17.5 6.6M5.1 12C3.4 17.8 4.3 20.8 6.5 20.8C8.7 20.8 8.5 17 6.6 17.5'/%3E%3Cpath stroke-width='.8' d='M38 5.2Q43 3.7 47 5.2Q43 6.8 38 5.2ZM5.2 38Q3.7 43 5.2 47Q6.8 43 5.2 38Z'/%3E%3C/g%3E%3Cg fill='%23ead08c'%3E%3Cpath d='M5 3.1L7 5L5 7L3.1 5Z'/%3E%3Ccircle cx='52' cy='5' r='.85'/%3E%3Ccircle cx='5' cy='52' r='.85'/%3E%3C/g%3E%3C/svg%3E");
+  /* Horizontal centre ornament. The diamond is a printed detail, not the wordmark or a state indicator. The entire
+     device is 10px high. */
+  --casino-centre: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='112' height='10' viewBox='0 0 112 10'%3E%3Cg fill='none' stroke='%23dfbe78' stroke-width='.85' stroke-linecap='round'%3E%3Cpath d='M5 5H21C27 5 29 8 35 8C41 8 44 5 49 5M107 5H91C85 5 83 8 77 8C71 8 68 5 63 5'/%3E%3Cpath d='M22 5Q32 .5 43 5Q32 9.5 22 5ZM90 5Q80 .5 69 5Q80 9.5 90 5Z'/%3E%3Cpath d='M47 5L56 1L65 5L56 9Z'/%3E%3C/g%3E%3Cg fill='%23ead08c'%3E%3Cpath d='M56 2L59 5L56 8L53 5Z'/%3E%3Ccircle cx='2' cy='5' r='1'/%3E%3Ccircle cx='110' cy='5' r='1'/%3E%3C/g%3E%3C/svg%3E");
+  /* The mobile side rail's ornamental ending, drawn in the orientation of the top-left corner and reflected
+     vertically at the foot. */
+  --casino-terminal: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='56' height='56' viewBox='0 0 56 56'%3E%3Cg fill='none' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath stroke='%23dfbe78' stroke-width='1.25' d='M2.5 56V31Q2.5 24 5 19Q7.5 14 5 9'/%3E%3Cpath stroke='%23c99c58' stroke-width='.85' d='M7.5 56V38C7.5 33 4.5 32 4.5 28C4.5 24 7.5 23 7.5 19C7.5 15 5 12 5 9'/%3E%3Cpath stroke='%23dfbe78' stroke-width='.85' d='M5 15Q.5 20 5 25Q9.5 20 5 15ZM5 37Q2 42 5 47Q8 42 5 37Z'/%3E%3C/g%3E%3Cg fill='%23ead08c'%3E%3Cpath d='M5 1L7.5 5L5 9L2.5 5Z'/%3E%3Ccircle cx='5' cy='51' r='.8'/%3E%3C/g%3E%3C/svg%3E");
+}
+
+/* Casino red's frame (Felt.tsx), drawn on no other surface. */
+.felt__frame {
+  display: none;
+}
+:root[data-surface='casino'] .felt__frame {
+  --casino-corner-size: 56px;
+  --casino-foot: 0px;
+  --casino-horizontal:
+    linear-gradient(
+      to bottom,
+      transparent 0 1.875px,
+      var(--casino-gilt) 1.875px 3.125px,
+      transparent 3.125px 7px,
+      var(--casino-fine) 7px 8px,
+      transparent 8px
+    );
+  --casino-vertical:
+    linear-gradient(
+      to right,
+      transparent 0 1.875px,
+      var(--casino-gilt) 1.875px 3.125px,
+      transparent 3.125px 7px,
+      var(--casino-fine) 7px 8px,
+      transparent 8px
+    );
+  --casino-vertical-right:
+    linear-gradient(
+      to left,
+      transparent 0 1.875px,
+      var(--casino-gilt) 1.875px 3.125px,
+      transparent 3.125px 7px,
+      var(--casino-fine) 7px 8px,
+      transparent 8px
+    );
+  --casino-bottom:
+    linear-gradient(
+      to top,
+      transparent 0 1.875px,
+      var(--casino-gilt) 1.875px 3.125px,
+      transparent 3.125px 7px,
+      var(--casino-fine) 7px 8px,
+      transparent 8px
+    );
+  display: block;
+  position: absolute;
+  inset: var(--inset-top) 0 0;
+  pointer-events: none;
+  overflow: hidden;
+  opacity: 0.90;
+  /* The rules run precisely between the ends of the four corner drawings: nothing overlaps, so nothing doubles in
+     opacity. */
+  background:
+    var(--casino-horizontal)
+      center top /
+      calc(100% - 112px) 10px no-repeat,
+
+    var(--casino-vertical)
+      left top 56px /
+      10px max(0px, calc(100% - 112px - var(--casino-foot)))
+      no-repeat,
+
+    var(--casino-vertical-right)
+      right top 56px /
+      10px max(0px, calc(100% - 112px - var(--casino-foot)))
+      no-repeat,
+
+    var(--casino-bottom)
+      center bottom /
+      calc(100% - 112px) 10px no-repeat;
+}
+
+/* Two long, shallow centre flourishes. */
+:root[data-surface='casino'] .felt__frame::before,
+:root[data-surface='casino'] .felt__frame::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  width: min(112px, 35%);
+  height: 10px;
+  background: var(--casino-centre) center / 100% 100% no-repeat;
+  pointer-events: none;
+}
+:root[data-surface='casino'] .felt__frame::before {
+  top: 0;
+  transform: translateX(-50%);
+}
+:root[data-surface='casino'] .felt__frame::after {
+  bottom: 0;
+  transform: translateX(-50%) scaleY(-1);
+}
+
+/* Artwork only: the band, buttons, hands and seating never consult their dimensions. */
+:root[data-surface='casino'] .felt__frame i {
+  position: absolute;
+  width: var(--casino-corner-size);
+  height: var(--casino-corner-size);
+  background: var(--casino-corner) center / 100% 100% no-repeat;
+  box-shadow: none;
+  pointer-events: none;
+}
+:root[data-surface='casino'] .felt__frame i:nth-child(1) {
+  top: 0;
+  left: 0;
+  right: auto;
+  bottom: auto;
+  transform: none;
+}
+:root[data-surface='casino'] .felt__frame i:nth-child(2) {
+  top: 0;
+  right: 0;
+  left: auto;
+  bottom: auto;
+  transform: scaleX(-1);
+}
+:root[data-surface='casino'] .felt__frame i:nth-child(3) {
+  bottom: var(--casino-foot);
+  left: 0;
+  top: auto;
+  right: auto;
+  transform: scaleY(-1);
+}
+:root[data-surface='casino'] .felt__frame i:nth-child(4) {
+  bottom: var(--casino-foot);
+  right: 0;
+  top: auto;
+  left: auto;
+  transform: scale(-1);
+}
+
+@media (max-width: 899px) {
+  :root[data-surface='casino'] .felt__frame {
+    --casino-foot: max(132px, var(--row-hand));
+    /* One very fine footline, right against the edge of the fabric. */
+    --casino-bottom: linear-gradient(to top, transparent 0 0.5px, var(--casino-gilt) 0.5px 1.5px, transparent 1.5px);
+  }
+  :root[data-surface='casino'] .felt__frame i:nth-child(3),
+  :root[data-surface='casino'] .felt__frame i:nth-child(4) {
+    background-image: var(--casino-terminal);
+  }
+}
+
+/* No centre ornament underneath the fan. */
+@media (max-width: 899px) {
+  :root[data-surface='casino'] .felt__frame::after {
+    display: none;
+  }
+}
+
+/* Navy: a maker's mark in the cloth, not a target for the trick; small and faint, so its ellipse doesn't join the
+   game's objects. */
+:root[data-surface='navy'] .felt::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  aspect-ratio: 200 / 140;
+  translate: -50% -50%;
+  background: url('../assets/felt-medallion.svg') center / contain no-repeat;
+  top: 50%;
+  width: min(42%, 230px);
+  opacity: 0.055;
+  pointer-events: none;
+}
+
+/* Kitchen table: inexpensive walnut veneer under a satin clear coat. The light carries the finish; at arm's length
+   this reads as an almost uninterrupted warm brown. */
+:root[data-surface='walnut'] {
+  /* The mug ring is quite dark at full strength: the table's colour glazes it, so it reads as a stain in the wood. */
+  --wood-stain-glaze: color-mix(in srgb, var(--surface) 45%, transparent);
+}
+
+/* One old mug mark, partly beyond the far-right edge. The small settings preview shows the material alone. */
+:root[data-surface='walnut'] .felt {
+  --wood-ring: url('../assets/mug-ring.svg');
+}
+.lookpreview::before {
+  content: '';
+  position: absolute;
+  inset: 5px;
+  border: 1.25px solid var(--print);
+  border-radius: 7px;
+}
+
+/* The two printed club felts: a quiet, flat rule outside the playable area, the same distance from the edge on both. */
+:root:is([data-surface='baize'], [data-surface='navy']) :is(.felt, .lookpreview)::before {
+  inset: 6px;
+  border: 1px solid var(--print);
+  border-image: none;
+  border-radius: 0;
+  box-shadow: none;
+  opacity: 0.55;
+  pointer-events: none;
+}
+:root[data-surface='charcoal'] :is(.felt, .lookpreview) {
+  background: radial-gradient(
+      ellipse 100% 90% at 48% 46%,
+      transparent 54%,
+      rgba(0, 0, 0, 0.19) 100%
+    ),
+
+    /* Fine pressed grain, not the old felt fibres. */
+    var(--vinyl-pore) 0 0 / 128px 128px,
+
+    /* A broad reflection from a light above and to the left. */
+    radial-gradient(
+      ellipse 82% 46% at 28% 17%,
+      rgba(225, 235, 240, 0.072) 0%,
+      rgba(225, 235, 240, 0.032) 44%,
+      transparent 100%
+    ),
+
+    /* A shallow directional change in the sheen. */
+    linear-gradient(
+      122deg,
+      transparent 9%,
+      rgba(223, 230, 234, 0.019) 34%,
+      transparent 57%
+    ),
+
+    var(--surface);
+}
+:root[data-surface='walnut'] .lookpreview {
+  --wood-ring: none;
+}
+:root[data-surface='walnut'] :is(.felt, .lookpreview) {
+  background: radial-gradient(
+      ellipse 90% 88% at 48% 46%,
+      transparent 48%,
+      rgba(32, 14, 5, 0.09) 100%
+    ),
+
+    /* One broad reflection in the satin finish.
+       No bright streaks, hard stops or visible light source. */
+    radial-gradient(
+      ellipse 100% 55% at 34% 8%,
+      rgba(255, 237, 211, 0.055),
+      rgba(255, 237, 211, 0.022) 48%,
+      transparent 100%
+    ),
+
+    /* No grain (the owner, 2026-12-20: it kept being distracting). A surface still, not a flat fill: a faint, even
+       mottle and a fine tooth, both with no direction, at the felts' level of texture. */
+    var(--wood-mottle) 0 0 / 360px 360px repeat,
+    var(--wood-tooth) 0 0 / 128px 128px repeat,
+
+    /* A stain in the wood, not a graphic printed on top of it. */
+    linear-gradient(
+      var(--wood-stain-glaze),
+      var(--wood-stain-glaze)
+    ),
+
+    var(--wood-ring) right 6% top 9% / 132px 132px no-repeat,
+
+    /* A trace of long fibre in the timber, under the stain (Astra, round 14; the owner, 2026-12-21: "a little bit of
+       grit/grain … very understated"). Direction is the cue wood needs; at this strength it is felt, not seen. */
+    var(--wood-fibre) 0 0 / 1600px 900px repeat,
+
+    var(--surface);
+}

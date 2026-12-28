@@ -1,0 +1,361 @@
+/* SPDX-License-Identifier: AGPL-3.0-or-later */
+/* tiny-deal · Ocean’s Eleven's table. No hands: each seat a deck and a row of the cards it has turned up. Laid as
+   two people across a table lay it: each seat's own things at its own edge (its deck at its right hand, its name,
+   its finished hands at its left), its row in front of that, centred, and the two rows facing each other across
+   what the felt says about them. Its own classes (oe…), rule 8; the kit's only for a seat's name and a pack. */
+
+.kit.oetable {
+  --oe-caption-h: 24px;
+  /* The deck and the stacks are a seat's own things, at its edge: smaller than the cards in play, as things
+     further off are. */
+  --oe-deck: 0.72;
+  --oe-pile: 0.6;
+  /* A stack is square, so a hand can lie across the one under it; a seat's side of its edge holds two. */
+  --oe-pile-w: calc(var(--card-h) * var(--oe-pile));
+  --oe-side: calc(2 * var(--oe-pile-w) + 6px);
+  --oe-home-h: calc(max(var(--card-h) * var(--oe-deck) + var(--card-w) * 0.2, var(--name2-h)) + 4px);
+  /* Each line of a row sits this far from the one before, so its indices still show; three lines are reserved
+     (rule 1). */
+  --oe-line: calc(var(--card-h) * 0.4);
+  /* A little room for a card laid askew. */
+  --oe-play: calc(var(--card-h) * 0.04);
+  --oe-row-h: calc(var(--card-h) + 2 * var(--oe-line) + 2 * var(--oe-play));
+  display: grid;
+  /* A wide screen is still one table: the two seats' things stay within reach of their rows. */
+  grid-template-columns: minmax(0, calc(var(--card-w) * 8.6));
+  justify-content: center;
+  grid-template-rows:
+    var(--oe-home-h)
+    calc(var(--oe-row-h) + var(--oe-caption-h))
+    minmax(44px, 1fr)
+    calc(var(--oe-row-h) + var(--oe-caption-h))
+    44px
+    var(--oe-home-h);
+  gap: 4px;
+  padding: 10px 14px 8px;
+  height: 100%;
+  width: 100%;
+}
+
+/* A seat's own edge: deck, name, stacks. The two sides are as wide as each other, so the name is on the table's
+   middle; the other seat's is this one turned half round, as they sit. */
+.oehome {
+  min-width: calc(2 * var(--oe-side) + 5.5rem);
+  display: grid;
+  grid-template-columns: var(--oe-side) minmax(0, 1fr) var(--oe-side);
+  column-gap: 8px;
+  align-items: center;
+}
+.oehome--top {
+  grid-template-areas: 'deck name piles';
+}
+.oehome--bottom {
+  grid-template-areas: 'piles name deck';
+}
+.oeseat {
+  grid-area: name;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  min-width: 0;
+}
+
+/* A long name keeps to its one line between the deck and the stacks and ends in an ellipsis, as the published
+   tables' top seat does (the kit draws the ring and a wood table's index card for one line); the strip has it
+   whole. */
+.oeseat .kit-name {
+  min-width: 0;
+  max-width: 100%;
+}
+.oeseat .kit-name--two {
+  min-height: var(--name2-h);
+}
+.oeseat .kit-name__text {
+  min-width: 0;
+  max-width: 100%;
+}
+.oeseat .kit-name--two > .kit-name__text:not(.kit-name__text--ai) {
+  display: block;
+  min-height: 0;
+  /* Clipped a little outside its box, so the ring round a name being waited on is drawn whole. */
+  overflow: clip;
+  overflow-clip-margin: 14px;
+  text-overflow: ellipsis;
+}
+.oedeckcol {
+  grid-area: deck;
+  display: flex;
+  align-items: center;
+}
+.oehome--bottom .oedeckcol {
+  justify-content: flex-end;
+}
+.oedeck {
+  position: relative;
+  flex: none;
+  width: calc(var(--card-w) * var(--oe-deck));
+  height: calc(var(--card-h) * var(--oe-deck));
+  /* A pack's edges step down and to the left of it: room for them inside the seat's edge. */
+  margin-left: calc(var(--card-w) * 0.1);
+  margin-bottom: calc(var(--card-w) * 0.14);
+}
+.oedeck .kit-pack {
+  scale: var(--oe-deck);
+}
+.oedeck .slot {
+  position: absolute;
+  inset: 0;
+  width: auto;
+  height: auto;
+}
+
+/* The top card. Ready to turn one, a player has a thumb on it: it sits a little off the pack, turned. Said the
+   same way for both seats, so the word under the count is only its caption. */
+.oedeck__top {
+  position: absolute;
+  inset: 0;
+  transform-origin: 30% 70%;
+  transition: rotate 120ms ease-in, translate 120ms ease-in;
+}
+.oedeck__top .card {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.oedeck--ready .oedeck__top {
+  rotate: 9deg;
+  translate: 9% -3%;
+  transition: rotate 260ms cubic-bezier(0.3, 0.8, 0.3, 1), translate 260ms cubic-bezier(0.3, 0.8, 0.3, 1);
+}
+.oedeck--ready .oedeck__top .card {
+  box-shadow: var(--elev-1);
+}
+
+/* What is left in a deck, which is what this game spends: written on the felt beside it, on the side nearer the
+   name. Not a badge on the pack: a pack at a table has nothing stuck to it. */
+.oedeck__tell {
+  position: absolute;
+  top: 50%;
+  left: calc(100% + 12px);
+  translate: 0 -50%;
+  display: grid;
+  gap: 1px;
+  white-space: nowrap;
+  color: var(--on-surface);
+  text-shadow: var(--ink-shadow);
+  pointer-events: none;
+}
+.oehome--bottom .oedeck__tell {
+  left: auto;
+  right: calc(100% + 12px + var(--card-w) * 0.1);
+  text-align: right;
+}
+.oedeck__count {
+  font: var(--type-label);
+  font-variant-numeric: tabular-nums;
+}
+.oedeck__ready {
+  font: var(--type-meta);
+  color: var(--on-surface-dim);
+  visibility: hidden;
+}
+.oedeck__ready.oeready {
+  visibility: visible;
+}
+
+/* A seat's finished hands: face up the hands it won, face down the hands it lost, side by side at its left hand. */
+.oepiles {
+  grid-area: piles;
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+
+/* Turned half round with the seat: the hands won are the outer stack on both edges. */
+.oehome--top .oepiles {
+  flex-direction: row-reverse;
+}
+.oepile {
+  /* Square, so a hand can lie across: a card's height each way, at the stack's scale. */
+  position: relative;
+  flex: none;
+  width: var(--oe-pile-w);
+  height: var(--oe-pile-w);
+}
+
+/* Where a flight lands: an upright card in the middle of the square. */
+.oepile__spot,
+.oepile > .slot,
+.oepile__hand {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: calc(var(--card-w) * var(--oe-pile));
+  height: calc(var(--card-h) * var(--oe-pile));
+  translate: -50% -50%;
+}
+
+/* Each finished hand lies across the one under it, a little higher. */
+.oepile__hand {
+  translate: calc(-50% + var(--h) * 1.2px) calc(-50% - var(--h) * 1.6px);
+  rotate: calc(var(--cross) * 90deg);
+}
+.oepile__hand .card {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+/* A seat's band: its row, and what the row makes on the side facing the other row. */
+.oeband {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+.oeband--top {
+  grid-template-rows: var(--oe-row-h) var(--oe-caption-h);
+  grid-template-areas: 'row' 'caption';
+}
+.oeband--bottom {
+  grid-template-rows: var(--oe-caption-h) var(--oe-row-h);
+  grid-template-areas: 'caption' 'row';
+}
+
+/* The row: left to right in the order turned up, centred on the table, so one card faces one card across the
+   middle and the cards close up as another is laid (the table's FLIP slides them). Ten cards to a line at most,
+   then a second line and a third, sharing a longer row out (OceansTable's rowPlace). The first line is the one
+   nearest the middle; the others are laid back towards the row's owner, each showing its indices past the one
+   before. Each card lies a little askew where it landed. */
+.oerow {
+  grid-area: row;
+  position: relative;
+  /* Legibility floor (rule 6): ten cards in a line, each showing its whole index. A longer row (rare) overlaps
+     more; the floor is fixed, so a growing row never resizes the table (rule 1). */
+  min-width: calc(var(--card-w) * (1 + 9 * 0.42));
+  height: var(--oe-row-h);
+  --oe-step: min(var(--card-w) * 0.62, (100% - var(--card-w)) / max(var(--per) - 1, 1));
+}
+.oerow__slot {
+  position: absolute;
+  left: calc((100% - var(--card-w) - (var(--cols) - 1) * var(--oe-step)) / 2 + var(--at) * var(--oe-step));
+  top: calc(var(--oe-play) + var(--line) * var(--oe-line));
+  width: var(--card-w);
+  height: var(--card-h);
+  rotate: var(--tilt, 0deg);
+  translate: var(--dx, 0px) var(--dy, 0px);
+}
+
+/* The other seat's row is laid from the middle too, but a card laid later lies on top, as at a real table (one
+   laid under the line before it landed on top and then jumped beneath). So its lines run down to the middle: the
+   last line nearest it, the ones before stepped back towards the owner, their indices showing above. When a line
+   starts, the lines before step back to make room (the table's FLIP slides them); a card never moves under
+   another. */
+.oeband--top .oerow__slot {
+  top: calc(var(--oe-play) + (3 - var(--lines) + var(--line)) * var(--oe-line));
+}
+
+/* A row's cards that do not show its best hand are grey, from its first card. The grey is settled as a card leaves
+   its deck: the flight carries it (`oe-grey`), and the row's other cards change with it. */
+.oerow__slot .card,
+.flight.oe-grey > .card {
+  transition: filter 180ms ease-in-out;
+}
+.oerow__slot:not(.oerow__slot--best) .card,
+.flight.oe-grey > .card {
+  filter: brightness(0.7) saturate(0.45);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .oerow__slot .card,
+  .flight.oe-grey > .card,
+  .oedeck__top,
+  .oedeck--ready .oedeck__top {
+    transition: none;
+  }
+}
+
+/* What the row makes, written on the felt between the two rows, each under (or over) its own. The row ahead is in
+   full ink and the one behind is dimmer: the accent is kept for "yours, now", which a hand's name never is. */
+.oecaption {
+  grid-area: caption;
+  align-self: center;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: center;
+  font: var(--type-meta);
+  color: var(--on-surface-dim);
+  text-shadow: var(--ink-shadow);
+}
+.oecaption--ahead {
+  font: var(--type-label);
+  color: var(--on-surface);
+}
+
+/* As far from its own row on both sides: yours keeps the room its lifted cards rise into. */
+.oeband--top .oecaption {
+  translate: 0 5px;
+}
+.oeband--bottom .oecaption {
+  translate: 0 1px;
+}
+
+/* The middle: only the felt, and how the hand ended written on it, as the published tables write a phase. */
+.oemiddle {
+  position: relative;
+  min-height: 0;
+}
+
+/* Laid over the middle, so it moves nothing (rule 1). */
+.oenote {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  gap: calc(var(--card-w) * 0.04);
+  pointer-events: none;
+  text-align: center;
+  color: var(--text);
+}
+.oenote__what {
+  font-size: max(0.95rem, calc(var(--card-w) * 0.28));
+  font-weight: 650;
+  line-height: 1.1;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+}
+.oenote__who {
+  font-size: max(0.72rem, calc(var(--card-w) * 0.16));
+  line-height: 1.2;
+  color: var(--text-dim);
+}
+
+/* The other seat's pack is another colour: two packs, one each. Red against your blue, or blue if yours is red;
+   its flights wear it too (Motion's `look`). */
+.oe-theirs {
+  --card-back: #b0242d;
+}
+
+/* Never your own ink, and never the felt's: blue against a red pack or on Casino red, black when blue is taken too. */
+:root[data-ink='red'] .oe-theirs,
+:root[data-surface='casino'] .oe-theirs {
+  --card-back: #1f4f9a;
+}
+:root[data-ink='red'][data-surface='navy'] .oe-theirs,
+:root[data-ink='blue'][data-surface='casino'] .oe-theirs {
+  --card-back: #1c1b1a;
+}
+.oeactions {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 10px;
+  height: 44px;
+}
+.oeactions .btn {
+  min-height: 44px;
+}

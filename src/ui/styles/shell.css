@@ -1,0 +1,824 @@
+/* SPDX-License-Identifier: AGPL-3.0-or-later */
+/* The shell round the playing surface: the felt (its band along the top edge, and the stage the table fills) and
+   the strip under it. */
+/* The felt, running to the top of the screen, then the strip: one column, edge to edge, centred, capped on wide
+   screens. Never taller than the viewport, so the felt is always fully on screen. */
+.app {
+  height: 100dvh;
+  max-width: 1000px;
+  margin: 0 auto;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  gap: 0;
+  padding: 0;
+}
+
+/* The felt is one surface: the band and the stage sit on it, and a table (transparent) fills the stage, so there
+   is never a seam. */
+.felt {
+  /* Anything written on the felt speaks in the surface's own ink. */
+  --text: var(--on-surface);
+  --text-dim: var(--on-surface-dim);
+  position: relative;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  min-height: 0;
+  min-width: 0;
+  color: var(--text);
+  /* Green baize (docs/design.md → Surfaces, Realism): the base colour, the felt's texture over it, and a soft pool
+     of overhead light, the edges a little darker. */
+  background:
+    radial-gradient(ellipse 85% 70% at 50% 45%, rgba(255, 250, 235, 0.055), transparent 70%),
+    radial-gradient(ellipse 120% 100% at 50% 50%, transparent 55%, rgba(0, 0, 0, 0.2)),
+    url('../assets/felt.webp') 0 0 / 180px 180px,
+    var(--surface);
+  padding-top: var(--inset-top);
+  border-radius: 0;
+}
+
+/* Teach me: a band of its own, outside the stage, above or below it. Its height is held whether or not a cue is
+   showing (rule 1), so the cards fit around it once, when the switch goes on, and never move for it; two lines at
+   most, then an ellipsis (rule 7: nothing outside the stage may overflow). */
+.felt--cue-top {
+  grid-template-rows: auto auto minmax(0, 1fr);
+}
+.felt--cue-bottom {
+  grid-template-rows: auto minmax(0, 1fr) auto;
+}
+.feltcue {
+  height: calc(2 * 1.35 * 0.875rem + 14px);
+  padding: 5px 22px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+}
+
+/* A refused tap: the line that says why gives a small shake and a brighter edge. */
+.feltcue__line--nudge {
+  animation: feltcue-nudge 420ms ease-out;
+  box-shadow: 0 0 0 1.5px var(--accent);
+}
+
+@keyframes feltcue-nudge {
+  0%, 100% { translate: 0 0; }
+  20% { translate: -5px 0; }
+  45% { translate: 4px 0; }
+  70% { translate: -2px 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .feltcue__line--nudge {
+    animation: none;
+  }
+}
+
+/* At the felt's foot, clear of the printed frame's bottom line (12px up from the edge). */
+.felt--cue-bottom .feltcue {
+  height: calc(2 * 1.35 * 0.875rem + 25px);
+  padding-bottom: 16px;
+}
+.feltcue__line {
+  margin: 0;
+  max-width: 34rem;
+  padding: 3px 12px;
+  border-radius: 10px;
+  background: rgb(0 0 0 / 0.28);
+  color: var(--text);
+  font: 500 0.875rem/1.35 var(--font);
+  text-align: center;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.stage {
+  position: relative; /* overlays sit on the stage, out of the table's flow */
+  z-index: 1; /* over what lies on the felt itself: game over's confetti */
+  min-height: 0;
+  min-width: 0;
+  overflow: hidden;
+}
+
+/* Watching: the table as it is, laid out exactly as for a player, and out of reach. The watched seat's own choices
+   (its bids, Pass, Deal, a loner) are the AI's to make, not yours to see offered: only Take seat answers. Hidden,
+   not removed, so the table keeps its shape (rule 1). */
+.stage__table {
+  display: contents;
+}
+/* Your own seat, an AI playing it: your hand is out of your hands until you take it back. */
+.stage__table [data-anchor='hand'] {
+  transition: opacity 0.3s;
+}
+.stage__watched--away [data-anchor='hand'] {
+  opacity: 0.45;
+}
+.stage__watched--away .status__text {
+  visibility: hidden;
+}
+.stage__watched .btn,
+.stage__watched label:has(input) {
+  visibility: hidden;
+}
+.takeseat {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 30%;
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
+}
+.takeseat__btn {
+  pointer-events: auto;
+}
+
+/* The band along the felt's top edge. It sits outside the stage, so the card fitter cannot shrink its way out of
+   an overflow here (rule 7): its height is fixed, and the title is the only thing that gives, by ellipsis. Its
+   doors sit in the same place on every surface, clear of casino red's frame, the thickest thing printed on any of
+   them. */
+.feltbar {
+  position: relative;
+  height: 52px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 12px 20px 0 22px;
+  min-width: 0;
+  white-space: nowrap;
+}
+.feltbar__title {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  padding: 4px 6px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--text);
+  font: var(--type-title);
+}
+.feltbar__title--button {
+  cursor: pointer;
+}
+.feltbar__title--button:disabled {
+  pointer-events: none;
+}
+.feltbar__name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* The wordmark and the game (Felt.tsx, FeltBar), in plain ink on the felt. */
+.door__mark {
+  flex: none;
+  white-space: nowrap;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: var(--on-surface);
+}
+.feltbar--split .feltbar__home .door__mark {
+  font: inherit;
+  white-space: nowrap;
+}
+.door__mark .cardtext {
+  display: inline-block;
+  margin: 0 0.1em;
+  font-size: 0.62em;
+  line-height: 1;
+  vertical-align: 0.12em;
+}
+.door__game {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-weight: 600;
+  color: var(--on-surface);
+}
+.feltbar--split .door__game {
+  font: inherit;
+}
+.feltbar__tools {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex: none;
+}
+.feltbar--split .feltbar__tools {
+  display: inline-flex;
+  align-items: center;
+  min-width: 0;
+  gap: 0;
+}
+.feltbar__gear {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: none;
+  border: 0;
+  color: var(--text-dim);
+  line-height: 1;
+  padding: 5px 6px;
+  cursor: pointer;
+  border-radius: 6px;
+}
+.feltbar__icon {
+  display: block;
+  width: 1.15rem;
+  height: 1.15rem;
+}
+
+/* A newer build has shipped: a quiet dot on the gear, whose sheet offers the refresh. */
+.feltbar__dot {
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+.feltbar__gear:hover {
+  color: var(--text);
+  background: rgba(255, 255, 255, 0.06);
+}
+.feltbar--split :is(.feltbar__home, .feltbar__title--button, .feltbar__gear) {
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 44px;
+  min-width: 44px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  box-shadow: none;
+  color: var(--on-surface);
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.feltbar--split .feltbar__gear {
+  color: var(--on-surface-dim);
+}
+.feltbar--split :is(.feltbar__home, .feltbar__title--button, .feltbar__gear):focus-visible {
+  outline: 2px solid var(--on-surface);
+  outline-offset: -2px;
+}
+
+/* The open door stays lit, above the dimmed table, so its sheet reads as its own. */
+.feltbar__door--open {
+  position: relative;
+  z-index: 61;
+  color: var(--text);
+  background: rgba(255, 255, 255, 0.1);
+}
+.feltbar--split :is(.feltbar__home, .feltbar__title--button, .feltbar__gear):is(:hover, :active, .feltbar__door--open) {
+  background: color-mix(in srgb, var(--on-surface) 9%, transparent);
+  color: var(--on-surface);
+}
+
+/* The band, split: the wordmark, a signature, on the left and the way Home; the game's name, a control, beside the
+   gear on the right, with a drawn chevron. The middle is empty, so nothing crowds the name of the player across.
+   The diamond is a SuitMark and follows the suit colours (blue in four colours). */
+.feltbar--split {
+  padding: 4px 10px 0 10px;
+  gap: 4px;
+}
+.feltbar--split .feltbar__home {
+  flex: 0 0 auto;
+  font: 700 1.0625rem/1 var(--font);
+  letter-spacing: -0.035em;
+  text-shadow: var(--ink-shadow);
+}
+.feltbar--split .feltbar__title--button {
+  min-width: 0;
+  gap: 8px;
+  font: var(--type-label);
+  text-shadow: var(--ink-shadow);
+}
+.feltbar__chev {
+  flex: none;
+  box-sizing: border-box;
+  width: 7px;
+  height: 7px;
+  margin-top: -3px;
+  border-right: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
+  rotate: 45deg;
+  opacity: 0.78;
+}
+
+/* The strip and, on a wide screen, the log under it. Under the felt (a phone) the panel is only the strip. */
+.strippanel {
+  display: contents;
+}
+
+/* The strip under the felt: scoreboard, then what just happened. Tappable: opens the log. */
+.strip {
+  display: grid;
+  grid-template-areas: 'score' 'meta' 'status';
+  justify-items: center;
+  align-content: center;
+  row-gap: 3px;
+  width: 100%;
+  min-height: 0;
+  position: relative;
+  text-align: center;
+  /* The strip is chrome, off the felt: the dark interface's own inks. */
+  --text: #f2efe9;
+  --text-dim: #8f8d89;
+  background: var(--strip);
+  border: 0;
+  padding: 12px 12px 10px;
+  cursor: pointer;
+  color: var(--text-dim);
+  border-radius: 0;
+  border-top: 1px solid #0c0b0a;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
+}
+.strip:hover {
+  background: #28251f;
+}
+.strip__score {
+  grid-area: score;
+  max-width: 100%;
+  font: var(--type-display);
+  color: var(--text);
+  line-height: 1.25;
+  height: 1.25em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-variant-numeric: tabular-nums;
+}
+.strip__grab {
+  display: none;
+}
+
+/* The scoreboard: the game's target in the left gutter, the columns centred on the strip (an unseen copy of the
+   target on the right keeps them there), and the columns giving way before the target can run into them. */
+.strip__board {
+  grid-area: score;
+  grid-template-columns: minmax(max-content, 1fr) minmax(0, auto) minmax(max-content, 1fr);
+  align-items: start;
+  width: 100%;
+  margin-bottom: 2px;
+}
+.strip__target {
+  display: flex;
+  align-items: flex-start;
+  text-align: left;
+  white-space: nowrap;
+}
+.strip:not(.strip--still) .strip__target {
+  grid-area: target;
+  align-self: center;
+  flex-direction: row;
+  padding: 0;
+  font: 500 0.8125rem/1.25rem var(--font);
+  color: var(--page-text-dim);
+}
+.strip:not(.strip--still) .strip__target span + span::before {
+  content: ' · ';
+  white-space: pre;
+}
+.strip:not(.strip--still) .strip__target:first-letter {
+  text-transform: uppercase;
+}
+
+@media (min-width: 900px) and (min-aspect-ratio: 5/4) {
+  .strip:not(.strip--still) .strip__target {
+    order: 0;
+  }
+}
+
+.strip__target--mirror {
+  visibility: hidden;
+}
+.strip:not(.strip--still) .strip__target--mirror {
+  display: none;
+}
+
+/* The score sheet's columns (docs/design.md → The scoreboard): a name over its running total. */
+.strip__cols {
+  display: grid;
+  justify-content: center;
+}
+.strip:not(.strip--still) .strip__cols {
+  grid-area: score;
+  width: 100%;
+  grid-template-columns: repeat(var(--cols), minmax(0, 1fr));
+  /* One rule across the sheet, under the names. */
+  background: linear-gradient(var(--line), var(--line)) 0 1.25rem / 100% 1px no-repeat;
+}
+
+@media (min-width: 900px) and (min-aspect-ratio: 5/4) {
+  .strip:not(.strip--still) .strip__cols {
+    align-self: center;
+  }
+}
+
+.strip__col {
+  flex-direction: column;
+  min-width: 0;
+}
+.strip:not(.strip--still) .strip__col {
+  display: grid;
+  grid-template-rows: 1.25rem 2.125rem;
+  justify-items: center;
+  align-items: center;
+  padding: 0 2px;
+  box-shadow: none;
+}
+
+/* The column has height to spare and little width (five seats), so here what the hand gave goes under its total,
+   on a line kept for it. */
+@media (min-width: 900px) and (min-aspect-ratio: 5/4) {
+  .strip:not(.strip--still) .strip__col {
+    grid-template-rows: 1.25rem 2.125rem 1rem;
+  }
+}
+
+.strip__name,
+.strip__under {
+  max-width: 100%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Out of the game (Knockout Whist), crossed off as on a paper score sheet. */
+.strip:not(.strip--still) .strip__cols .strip__col--out :is(.strip__name, .strip__total) {
+  color: var(--page-text-dim);
+}
+.strip__col--out .strip__name s {
+  text-decoration-thickness: 2px;
+}
+
+/* What the hand gave, written beside its total, on its baseline: real minus, never coloured. It takes no room of
+   its own, so nothing moves when it arrives. */
+.strip:not(.strip--still) :is(.strip__delta, .strip__under) {
+  position: absolute;
+  left: 100%;
+  bottom: 0.3rem;
+  margin: 0 0 0 0.125rem;
+  max-width: none;
+  overflow: visible;
+  height: auto;
+  font: 500 0.8125rem/1rem var(--font);
+  letter-spacing: 0;
+  white-space: nowrap;
+  vertical-align: baseline;
+  color: var(--page-text-dim);
+}
+
+@media (min-width: 900px) and (min-aspect-ratio: 5/4) {
+  .strip:not(.strip--still) :is(.strip__delta, .strip__under) {
+    left: 50%;
+    top: 100%;
+    bottom: auto;
+    translate: -50% 0;
+    margin: 0;
+  }
+}
+
+.strip__total {
+  white-space: nowrap;
+}
+.strip:not(.strip--still) .strip__total {
+  position: relative;
+  font: 700 1.75rem/2.125rem var(--font);
+  letter-spacing: -0.04rem;
+  color: var(--page-strong);
+}
+.strip__meta {
+  grid-area: meta;
+  max-width: 100%;
+  font: var(--type-meta);
+  line-height: 1.3;
+  height: 1.3em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* At a game, line 2 is chips (with any notice the table has, before them): a row, not a run of text. */
+.strip__meta:has(.line2) {
+  display: flex;
+  align-items: center;
+  width: 100%;
+}
+.strip:not(.strip--still) .strip__meta {
+  grid-area: meta;
+  align-self: center;
+  height: 1.25rem;
+  font: 500 0.8125rem/1.25rem var(--font);
+  justify-content: center;
+  text-align: center;
+  -webkit-mask-image: none;
+  color: var(--page-text-dim);
+}
+.strip__meta:has(.line2) > .strip__seg {
+  flex: none;
+  margin-right: 6px;
+}
+
+/* Line 2 (events/LineTwo.tsx): what you missed, as chips. One line, always: centred while it fits; once it
+   doesn't, it hugs its right end, the newest, and the oldest fade off the left (the log has them). */
+.line2 {
+  display: flex;
+  justify-content: center;
+  gap: 4px;
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  white-space: nowrap;
+}
+.line2[data-over='true'] {
+  justify-content: flex-end;
+  mask: linear-gradient(90deg, transparent, #000 24px);
+}
+
+/* The live log is right under the sheet in the rail, so the footer doesn't say its newest line again: only a
+   table's notices (a vote to end, who is away) stay there. */
+@media (min-width: 900px) and (min-aspect-ratio: 5/4) {
+  .strippanel .strip__meta .line2 {
+    display: none;
+  }
+}
+
+.line2 .ev {
+  flex: none;
+  font-size: 0.75rem;
+  line-height: 1.35;
+}
+.strip__seg + .strip__seg::before {
+  content: ' · ';
+  color: var(--text-dim);
+}
+.strip__seg--strong {
+  color: var(--text);
+  font-weight: 600;
+}
+.strip__status {
+  grid-area: status;
+  font: var(--type-body);
+  line-height: 1.25;
+  height: 2.5em; /* two lines, reserved */
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+
+/* At a game the status line is for a screen reader only: the felt says it, and the room is card size. */
+.strip__status--unseen {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.strip--you .strip__status {
+  color: var(--text);
+  font-weight: 600;
+}
+
+/* The log's score sheet: the strip's columns again, a row per hand, that hand's points small above the running
+   total. `rem` throughout: the header row is set smaller than the rows (CLAUDE.md rule 5). */
+.scoresheet {
+  display: grid;
+  grid-template-columns: 2rem repeat(var(--cols), minmax(0, 1fr));
+  font-variant-numeric: tabular-nums;
+}
+.scoresheet > span {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  height: 2.875rem;
+  box-shadow: inset 0 -1px 0 #2e2b27;
+}
+.scoresheet > .scoresheet__hd {
+  height: 2.125rem;
+  font: 600 0.8125rem/1.2 var(--font);
+  color: var(--text-dim);
+  box-shadow: inset 0 -1px 0 #3a3733;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  display: block;
+  line-height: 2.125rem;
+  text-align: center;
+  padding: 0 4px;
+}
+.scoresheet > .scoresheet__hd--me {
+  color: var(--text);
+}
+
+/* Thin rules between the players' columns, not after the hand numbers. */
+.scoresheet > .scoresheet__hd + .scoresheet__hd + .scoresheet__hd {
+  box-shadow: inset 1px 0 0 #34312c, inset 0 -1px 0 #3a3733;
+}
+.scoresheet > .scoresheet__cell + .scoresheet__cell {
+  box-shadow: inset 1px 0 0 #34312c, inset 0 -1px 0 #2e2b27;
+}
+.scoresheet > .scoresheet__n {
+  align-items: flex-start;
+  font-size: 0.75rem;
+  color: var(--text-dim);
+}
+.scoresheet__pts {
+  font-size: 0.75rem;
+  line-height: 1;
+  height: 0.75rem;
+  color: var(--text-dim);
+}
+.scoresheet__total {
+  font: 700 1.1875rem/1.1 var(--font);
+  color: var(--text);
+  height: 1.3rem;
+}
+
+/* The log's footer: which deal this is, and a link to it. */
+.logfoot {
+  position: sticky;
+  bottom: -14px;
+  margin: 0 -14px -14px;
+  padding: 10px 14px 12px;
+}
+.logfoot code {
+  font-family: ui-monospace, Menlo, monospace;
+  font-size: 0.8125rem;
+  color: var(--text);
+}
+.panel {
+  background: var(--panel);
+  border-radius: 8px;
+  padding: 12px 14px;
+}
+.panel__title {
+  font-size: 0.8rem;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--text-dim);
+  margin-bottom: 8px;
+}
+
+/* A room link on a copy of the game with no rooms API. */
+.room-wait {
+  min-height: 100dvh;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  color: var(--text-dim);
+  background: var(--bg);
+  text-align: center;
+}
+
+/* Seating's strip: the same three lines, with no log behind them. */
+.strip--still {
+  cursor: default;
+}
+.strip--still:hover {
+  background: var(--strip);
+}
+
+/* On a wide, short screen (a laptop) the strip goes beside the felt, not under it: the tables run out of height
+   long before width. The felt keeps the full height; the strip is a column on its right. */
+@media (min-width: 900px) and (min-aspect-ratio: 5/4) {
+  .app {
+    grid-template-columns: minmax(0, 1fr) clamp(220px, 22vw, 300px);
+    grid-template-rows: minmax(0, 1fr);
+    /* The felt still runs to the top of the screen, and so does the strip beside it. */
+    padding: 0;
+    max-width: none;
+  }
+  /* Beside the felt, the panel is a column: the strip on top, as tall as its lines, and the log under it filling
+     the rest (docs/design.md: the log runs under the scoreboard). The column's width is the grid's, so nothing the
+     log holds can move the felt. */
+  .strippanel {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    gap: 0;
+    background: var(--strip);
+    border-left: 1px solid #0c0b0a;
+  }
+  .strippanel > .strip {
+    flex: none;
+  }
+  .strip {
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 10px;
+    padding: 28px 20px 14px;
+  }
+  .strip__board {
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    margin: 0 0 6px;
+  }
+}
+
+.strip:not(.strip--still) .strip__board {
+  display: contents;
+}
+
+/* The scoresheet strip, at a game: equal columns across the whole width, names over one rule, and the totals with
+   what the hand gave written beside each; then one row of context: the target on the left, the hand in the middle,
+   and Log on the right. What just happened is the felt's to show and the log's to keep. Seating's strip
+   (.strip--still) keeps its own lines. */
+.strip:not(.strip--still) {
+  grid-template-areas: 'score score score' 'target meta log';
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-rows: 3.375rem 1.25rem;
+  align-content: start;
+  justify-items: stretch;
+  column-gap: 0.5rem;
+  row-gap: 0;
+  box-sizing: border-box;
+  height: calc(5.5rem + var(--inset-bottom));
+  padding: 0.5rem 0.75rem calc(0.375rem + var(--inset-bottom));
+  text-align: left;
+  font-variant-numeric: tabular-nums;
+}
+.strip:not(.strip--still)::after {
+  grid-area: log;
+  align-self: center;
+  content: 'Log ▴' / '';
+  font: 600 0.8125rem/1.25rem var(--font);
+  color: var(--page-text);
+}
+.strip:not(.strip--still):hover::after {
+  text-decoration: underline;
+}
+
+/* The rail: the same sheet at the top of the column, taller, then the live log under it. */
+@media (min-width: 900px) and (min-aspect-ratio: 5/4) {
+  .strip:not(.strip--still) {
+    display: grid;
+    grid-template-rows: minmax(0, 1fr) 2rem;
+    height: 10rem;
+    padding: 1rem 0.875rem 0.5rem;
+    gap: 0 0.5rem;
+  }
+}
+
+.strip:not(.strip--still) .strip__name {
+  font: 600 0.8125rem/1.25rem var(--font);
+  color: var(--page-text);
+}
+.strip:not(.strip--still) .strip__col--me .strip__name {
+  color: var(--page-strong);
+}
+
+/* Six columns on a small phone: totals small enough that a third figure and what the hand gave still fit. */
+@media (max-width: 400px) {
+  .strip:not(.strip--still) .strip__col:nth-last-child(n + 6) .strip__total,
+  .strip:not(.strip--still) .strip__col:nth-last-child(n + 6) ~ .strip__col .strip__total {
+    font-size: 1.375rem;
+  }
+  .strip:not(.strip--still) .strip__col:nth-last-child(n + 6) :is(.strip__delta, .strip__under),
+  .strip:not(.strip--still) .strip__col:nth-last-child(n + 6) ~ .strip__col :is(.strip__delta, .strip__under) {
+    font-size: 0.6875rem;
+    margin-left: 1px;
+  }
+}
+
+/* Six columns in the narrow side column: names small enough that the longest AI's is whole. */
+@media (min-width: 900px) and (min-aspect-ratio: 5/4) {
+  .strip:not(.strip--still) .strip__col:nth-last-child(n + 6) .strip__name,
+  .strip:not(.strip--still) .strip__col:nth-last-child(n + 6) ~ .strip__col .strip__name {
+    font-size: 0.6875rem;
+    letter-spacing: -0.01em;
+  }
+  .strip:not(.strip--still) .strip__col:nth-last-child(n + 6),
+  .strip:not(.strip--still) .strip__col:nth-last-child(n + 6) ~ .strip__col {
+    padding: 0;
+  }
+}
+
+/* The line of events, for a screen reader only. */
+.strip__unseen {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

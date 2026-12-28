@@ -1,0 +1,92 @@
+/* SPDX-License-Identifier: AGPL-3.0-or-later */
+/* The demo (demo/DemoPanel.tsx), pre-release only: over everything, taking no room and no tap but on its own tab. Plain
+   and dark on purpose, like the preview tag, so it never passes for part of the game. */
+.demo {
+  position: fixed;
+  /* Just under the band, at its right; X-ray's tab is at its left and the pretend friend's in the middle. */
+  top: calc(max(2px, env(safe-area-inset-top)) + 3.25rem);
+  right: max(4px, env(safe-area-inset-right));
+  z-index: 999;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.25rem;
+  font: 500 0.75rem/1.3 system-ui, sans-serif;
+  color: #fff;
+  pointer-events: none;
+}
+.demo__tab,
+.demo__do {
+  font: inherit;
+  color: inherit;
+  border: 1px solid rgb(255 255 255 / 0.25);
+  cursor: pointer;
+  pointer-events: auto;
+}
+.demo__tab {
+  padding: 0.1rem 0.55rem;
+  border-radius: 999px;
+  background: rgb(20 20 24 / 0.6);
+  white-space: nowrap;
+}
+.demo__panel {
+  width: min(20rem, calc(100vw - 1rem));
+  box-sizing: border-box;
+  padding: 0.6rem 0.75rem;
+  border-radius: 0.75rem;
+  background: rgb(20 20 24 / 0.96);
+  pointer-events: auto;
+}
+.demo__title,
+.demo__next {
+  margin: 0.5rem 0 0.35rem;
+  opacity: 0.7;
+}
+.demo__row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+.demo__do {
+  min-height: 2.25rem;
+  padding: 0.3rem 0.65rem;
+  border-radius: 0.5rem;
+  background: rgb(255 255 255 / 0.12);
+}
+.demo__do[aria-pressed='true'] {
+  background: #fff;
+  color: #141418;
+}
+
+/* The fingertip: comes, presses and goes. Its way is REACH_MS in demo/player.ts. */
+.demo__finger {
+  position: fixed;
+  left: -1.25rem;
+  top: -1.25rem;
+  width: 2.5rem;
+  height: 2.5rem;
+  z-index: 1001;
+  pointer-events: none;
+  opacity: 0;
+  /* Where a thumb waits, until it is first wanted. */
+  transform: translate(70vw, 85vh);
+  transition:
+    transform 0.4s cubic-bezier(0.3, 0.8, 0.3, 1),
+    opacity 0.2s;
+}
+.demo__finger::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: rgb(255 255 255 / 0.35);
+  border: 2px solid rgb(255 255 255 / 0.8);
+  box-shadow: 0 1px 6px rgb(0 0 0 / 0.45);
+  transition: scale 0.1s;
+}
+.demo__finger--on {
+  opacity: 1;
+}
+.demo__finger--down::before {
+  scale: 0.72;
+}

@@ -1,0 +1,15 @@
+node_modules/
+dist/
+.vite/
+*.log
+.DS_Store
+*.csv
+
+# Smoke-test screenshots
+scripts/smoke/out/
+dist-lambda/
+rooms.zip
+
+# Agent worktrees: separate checkouts, never part of this repo.
+.claude/worktrees/
+scripts/.tmp/

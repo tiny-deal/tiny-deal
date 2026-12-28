@@ -1,0 +1,181 @@
+/* SPDX-License-Identifier: AGPL-3.0-or-later */
+/* tiny-deal · Game over (docs/design.md → The scoreboard): a scoresheet on paper, one ivory sheet set down a little
+   askew in the middle of the finished table, everyone ruled in order. It is a phase of the table, not a dialog to
+   dismiss: it ends when most vote to move on, or by itself. Nothing dims: the finished table stays in view around it. */
+
+.gameover {
+  position: absolute;
+  inset: 0;
+  z-index: 12;
+  container-type: size;
+  pointer-events: none;
+  animation: fade-in 240ms ease-out;
+}
+/* Where the sheet may stand: the stage, less what a game's table keeps clear of it (ohSht.css). The sheet is laid out
+   by the height of this room, not of the screen. */
+.gameover__room {
+  box-sizing: border-box;
+  height: 100%;
+  container: gameover-room / size;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+
+/* Next game, the clock and Home are written on the sheet too, so nothing under the sheet (a trick, a pile, a name) can
+   show through them. */
+.gameover__paper {
+  display: block;
+  box-sizing: border-box;
+  width: min(19rem, 100%);
+  max-height: 100%;
+  padding: 18px 22px 14px;
+  overflow-y: auto;
+  pointer-events: auto;
+  border-radius: 4px;
+  background: var(--card-face);
+  color: var(--card-black);
+  box-shadow: var(--elev-3);
+  rotate: -1.2deg;
+}
+.gameover__headline {
+  margin: 0 0 10px;
+  font: var(--type-title);
+  letter-spacing: -0.025em;
+  color: var(--card-black);
+  text-shadow: none;
+}
+.gameover__podium {
+  display: block;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.gameover__row {
+  box-sizing: border-box;
+  display: grid;
+  grid-template-columns: 2.25rem 1fr auto;
+  align-items: baseline;
+  gap: calc(clamp(4.5rem, min(21vw, 12dvh), 6.5rem) * 0.03);
+  padding: 7px 0;
+  border-top: 1px solid rgba(27, 27, 26, 0.16);
+  color: #1b1b1a;
+  text-align: left;
+}
+.gameover__trophy {
+  display: none;
+}
+.gameover__place {
+  font: var(--type-caption);
+  letter-spacing: 0.04em;
+  color: #77726a;
+}
+.gameover__name {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 1;
+  font: var(--type-body);
+}
+.gameover__score {
+  font: var(--type-body);
+  font-weight: 600;
+}
+.gameover__row--won :is(.gameover__name, .gameover__score) {
+  font-weight: 700;
+}
+
+/* Once a lab game is over, which engine it was (src/ai/lab.ts). */
+.gameover__lab {
+  margin: 10px 0 0;
+  font: var(--type-meta);
+  color: #77726a;
+  text-align: center;
+}
+
+/* Below the last ruled line: next game, the bar draining under it, and Home, ink on paper. */
+.gameover__next {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  margin: 12px 0 0;
+  padding-top: 14px;
+  border-top: 1px solid rgba(27, 27, 26, 0.16);
+}
+.gameover__onward {
+  min-width: 10rem;
+}
+.felt .gameover__next .btn:not(.btn--primary) {
+  background: transparent;
+  text-decoration: none;
+  border-color: rgba(27, 27, 26, 0.4);
+  color: var(--card-black);
+}
+.gameover__bar {
+  display: block;
+  width: 7.5rem;
+  height: 3px;
+  border-radius: 2px;
+  overflow: hidden;
+  background: rgba(27, 27, 26, 0.14);
+}
+.gameover__bar i {
+  display: block;
+  height: 100%;
+  background: var(--card-black);
+  transition: width 250ms linear;
+}
+.gameover__clock {
+  margin: 0;
+  font: var(--type-caption);
+  font-weight: 500;
+  color: #77726a;
+}
+
+/* A short room: Home beside Next game, and the rows closer, so the whole sheet shows without scrolling, six names
+   and all under a headline of two lines (which take 29rem set wide). */
+@container gameover-room (max-height: 29.5rem) {
+  .gameover__paper {
+    padding: 12px 18px 10px;
+  }
+  .gameover__headline {
+    margin-bottom: 6px;
+  }
+  .gameover__row {
+    padding: 5px 0;
+  }
+  .gameover__next {
+    display: grid;
+    grid-template-columns: auto auto;
+    grid-template-areas: 'onward home' 'bar bar' 'clock clock';
+    justify-content: center;
+    justify-items: center;
+    gap: 6px 10px;
+    margin-top: 6px;
+    padding-top: 10px;
+  }
+  .gameover__onward {
+    grid-area: onward;
+  }
+  .gameover__home {
+    grid-area: home;
+  }
+  .gameover__bar {
+    grid-area: bar;
+  }
+  .gameover__clock {
+    grid-area: clock;
+  }
+}
+
+/* Shorter still: six names closer again. */
+@container gameover-room (max-height: 23.25rem) {
+  .gameover__podium--6 .gameover__row {
+    padding: 1px 0;
+  }
+}

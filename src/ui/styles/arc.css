@@ -1,0 +1,292 @@
+/* SPDX-License-Identifier: AGPL-3.0-or-later */
+/* tiny-deal · The kit's arc of seats, piece by piece (kit/ArcTable.tsx; kit.css lays out the regions): the others in columns across
+   the top, the trick a pile in the middle with a room of its own, your tricks and pack beside it, and the pack aside.
+   Oh Sh*t's at every size, and Knockout Whist's at five and six. Coordinates are card widths from the middle's
+   top-left corner. */
+
+/* A column: name, backs, bid's line, strip, top to bottom. */
+.kit5__col {
+  position: absolute;
+  top: 0;
+  width: var(--col5-w);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+/* Side by side, `--at` its place from the left; the inner ones a nudge in, and the last another. */
+.kit5__col {
+  left: calc(var(--col5-w) * var(--at) - var(--nudge));
+}
+.kit5__col--first {
+  left: 0;
+  top: var(--curve);
+}
+.kit5__col--last {
+  left: calc(var(--col5-w) * var(--at) - var(--nudge) * 2);
+  top: var(--curve);
+}
+.kit5__col .kit-name {
+  width: 100%;
+  min-width: 0;
+}
+
+/* A name too long for its column ends in an ellipsis, each of an AI's two lines on its own; the Dealer's leaves
+   room for the puck. It never widens the table (rule 7's lesson). */
+.kit5__col .kit-name__text {
+  min-width: 0;
+  /* Two names side by side keep a gap between them, however long. */
+  max-width: calc(100% - 8px);
+  overflow: clip;
+  overflow-clip-margin: 14px;
+  text-overflow: ellipsis;
+  padding-left: 4px;
+  padding-right: 4px;
+}
+
+/* A person's name is one line in the two lines' height an AI's takes. Centred as a block rather than a flex box,
+   so a long one ends in an ellipsis instead of being cut off (a flex box clips its text without one). */
+.kit5__col .kit-name--two > .kit-name__text:not(.kit-name__text--ai) {
+  display: block;
+  white-space: nowrap;
+}
+
+/* Names are padded 4px here, not the 8px the waiting ring is drawn into, and clipped for their ellipsis, which
+   would cut the ring's rounded ends. An AI's name ellipsizes in its own lines, so its box need not clip: the ring
+   stands clear of the name, as it does in the other games. */
+.felt .table .kit5__col .kit-name__text--ai {
+  overflow: visible;
+}
+
+/* Five columns: each hand is two cards shorter, so its fan keeps clear in a narrower one, and the names are set by
+   their column, so the longest of the AIs' is whole on the smallest phone. */
+.kit--of-6 {
+  --col5-least: 1.12;
+}
+.felt .kit--of-6 .kit5__col .kit-name__text {
+  font-size: min(1.0625rem, calc(var(--col5-w) * 0.215));
+  max-width: calc(100% - 2px);
+  padding-left: 1px;
+  padding-right: 1px;
+}
+
+/* The outer two columns overlap their neighbours by the nudge: their names keep to the part that is theirs alone. */
+.kit5__col--first .kit-name {
+  width: calc(100% - var(--nudge));
+  align-self: flex-start;
+}
+.kit5__col--last .kit-name {
+  width: calc(100% - var(--nudge));
+  align-self: flex-end;
+}
+
+/* The Dealer's puck, tucked just under their fan: beside the name it would cut the name and level short, at the
+   strip's corner it sat apart from the seat. Its line is held in every column, so nothing moves when the deal
+   passes. */
+.kit5__puckline {
+  width: 100%;
+  height: 22px;
+  flex: none;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+}
+.kit5__puck {
+  position: relative;
+  /* Up against the fan's lowest card: its row is reserved for ten backs on their arc, which reach less far down. */
+  translate: 0 calc(-3px - var(--card-w) * 0.23);
+  width: min(22px, calc(var(--card-w) * 0.3));
+  height: min(22px, calc(var(--card-w) * 0.3));
+  font-size: min(11px, calc(var(--card-w) * 0.15));
+}
+.kit5__col .kit-name__labels {
+  display: grid;
+  min-width: 0;
+  max-width: 100%;
+}
+.felt .table .kit5__col .kit-name__text--ai .kit-name__labels {
+  --seat-edge: -10px;
+}
+.kit5__col .kit-name__label {
+  min-width: 0;
+}
+.kit5__col .kit-name__label > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Another seat's hand: up to ten backs on one gentle arc, reserved for ten (rule 1). */
+.kit5__backs {
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  width: 100%;
+  height: var(--backs5-h);
+  flex: none;
+}
+.kit5__backs .card {
+  width: var(--ob-w);
+  height: var(--ob-h);
+  flex: none;
+  margin-left: calc(var(--ob-w) * -0.84);
+  transform-origin: 50% 100%;
+  rotate: var(--fan-r, 0deg);
+  translate: 0 calc(var(--ob-w) * var(--fan-y, 0));
+}
+.kit5__backs .card:first-child {
+  margin-left: 0;
+}
+
+/* A strip: the tricks a seat has won; at the Dealer's the trump chip across its foot. */
+.kit5__strip {
+  position: relative;
+  width: 100%;
+  height: var(--strip5-h);
+  flex: none;
+}
+.kit5__pile {
+  position: absolute;
+  inset: 0;
+}
+
+/* Trump, across the foot of the Dealer's strip: paired with the turned card while everyone bids, and left there
+   once it is tucked away. */
+.kit5__trump {
+  position: absolute;
+  height: 20px;
+  display: flex;
+  align-items: center;
+  /* Over any card of the trick that reaches the strip's foot: trump must always be in sight. */
+  pointer-events: none;
+}
+
+/* The Dealer's pack: on the strip while it deals and everyone bids, the turned card on it, at the pinned groups'
+   size; once play begins, slid up against the Dealer's hand and made small, over the right end of their fan, so it
+   reads as set aside. It moves by translate and scale only, so the slide costs no layout. */
+.kit5__deck {
+  position: absolute;
+  width: var(--pin-w);
+  height: var(--pin-h);
+  z-index: 3;
+  transition: translate 480ms cubic-bezier(0.3, 0.7, 0.2, 1), scale 480ms cubic-bezier(0.3, 0.7, 0.2, 1);
+}
+.kit5__col .kit5__deck {
+  /* Centred on the strip: half a column across, and the strip's middle down. */
+  left: calc(var(--col5-w) / 2 - var(--pin-w) / 2);
+  top: calc(var(--name2-h) + 34px + var(--backs5-h) + var(--strip5-h) / 2 - var(--pin-h) / 2);
+}
+.kit5__deck .kit-pack {
+  width: 100%;
+  height: 100%;
+  --edge-step: calc(var(--pin-w) * 0.021);
+}
+
+/* The turned card fills the pack it lies on, a few degrees off square (kit.css → stock__faceup). */
+.kit5__deck .stock__faceup .card {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .kit5__deck {
+    transition: none;
+  }
+}
+
+/* The trick: a pile in a room of its own, laid out by arcPile.ts in card widths from the room's top-left corner (its
+   ROOM). Each played card is placed by its centre and turned there. */
+.kit5__trick {
+  position: absolute;
+  left: calc(var(--mid5-w) / 2 + var(--card-w) * -1.64);
+  top: var(--trick-top);
+  width: calc(var(--card-w) * 3.33);
+  height: calc(var(--card-w) * 3.06);
+}
+.kit5__slot {
+  position: absolute;
+  width: var(--card-w);
+  height: var(--card-h);
+  translate: -50% -50%;
+  display: grid;
+  place-items: center;
+}
+
+/* Yours, beside the pile (arcPile.ts, KEEP_OUT): your tricks at its lower left, the pack and trump at its lower right
+   when you deal. */
+.kit5__pile--you {
+  inset: auto;
+  left: calc(var(--mid5-w) / 2 - var(--card-w) * 1.85 - var(--pile-w) / 2);
+  top: calc(var(--trick-mid-y) + var(--card-w) * 0.98 - var(--pile-h) / 2);
+  width: var(--pile-w);
+  height: var(--pile-h);
+}
+
+@media (max-height: 740px) and (max-aspect-ratio: 1/1) {
+  .kit--5 .kit5__pile--you {
+    translate: -12px 0;
+  }
+}
+
+.kit5__deck-you {
+  position: absolute;
+  left: calc(var(--mid5-w) / 2 + var(--card-w) * 1.95 - var(--pin-w) / 2);
+  top: calc(var(--trick-mid-y) + var(--card-w) * 0.99 - var(--pin-h) / 2);
+  width: var(--pin-w);
+  height: var(--pin-h);
+}
+.kit5__deck-you .kit5__deck {
+  left: 0;
+  top: 0;
+}
+
+/* The pack aside, once dealt: at the right edge of the middle band, clear of the trick's room (arcPile.ts) and below
+   the right-hand column's strip, the turned card on it and the trump chip across it. A place of its own, held all
+   game, so nothing moves when it comes and goes. No bigger than a card in your hand, and the smallest on which the
+   trump chip lies across the card's body with the whole index clear above it: the index takes the card's top half
+   and the chip is 20px tall, so a 66px card holds index, chip and a margin under it; the chip is fixed, so the
+   card is too, at every size. */
+.kit5__aside {
+  --up-h: 66px;
+  --up-w: calc(var(--up-h) / 1.4);
+  position: absolute;
+  width: var(--up-w);
+  height: var(--up-h);
+  /* In from the felt's edge by what the chip, wider than the card, reaches past it. */
+  left: calc(var(--mid5-w) - var(--up-w) - 12px);
+  top: calc(var(--trick-mid-y) - var(--card-w) * 0.3 - var(--up-h) / 2);
+}
+.kit5__aside .kit5__deck {
+  --card-w: var(--up-w);
+  --card-h: var(--up-h);
+  width: 100%;
+  height: 100%;
+}
+.kit5__aside .kit5__deck .kit-pack {
+  --edge-step: calc(var(--up-w) * 0.021);
+}
+.kit5__aside .kit5__trump {
+  /* Across the card's lower body, under its index. */
+  top: auto;
+  bottom: 7px;
+  left: 50%;
+  translate: -50% 0;
+}
+
+/* Your own line (your name and last chip) steps aside for the sheet, which stands over your empty hand. */
+.stage:has(> .gameover) .kit5__you .kit-name {
+  visibility: hidden;
+}
+
+/* Game over, on the arc: the sheet stands in the room under the four columns (the trick's room and your hand's,
+   both empty once the game is done), not across the columns' strips, over the last hand's tricks. The columns'
+   height in card widths, as kit.css builds it: the outer two's curve, the name, the backs, the bid's line, the
+   strip and their gaps. On a stage too short for both, the sheet keeps the 22.25rem it needs, its margins with it, and
+   stands over the strips. */
+.stage:has(.kit--5) .gameover__room {
+  padding-top: max(16px, min(42px + 48px + var(--card-w) * 2.08, 100cqh - 22.25rem));
+}

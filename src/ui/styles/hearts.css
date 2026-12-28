@@ -1,0 +1,46 @@
+/* SPDX-License-Identifier: AGPL-3.0-or-later */
+/* tiny-deal · Hearts' own pieces. The table is the kit's four seats (kit.css); what only Hearts has lives here:
+   the Broken chip, and the thirteen-card fan's legibility floor. What a seat has taken is on its pile, as the
+   kit's tallies. */
+
+.hseat__label {
+  display: flex;
+  justify-content: center;
+}
+
+/* Room at each side of the thirteen-card fan: its end cards lean out past its box, and one you pick leans further,
+   so without it a phone cut the leftmost card off at the screen's edge. Then the legibility floor (rule 6), inside
+   that room: each sliver clears its index. The table's own card is held too, or a tall phone's grows until the side
+   piles crowd the trick. */
+.kit .kit__seat .hhand {
+  --hand-in: 12px;
+  padding-inline: var(--hand-in);
+  min-width: calc(max(var(--card-w) * 5, var(--tw) * 6) + 40px + 2 * var(--hand-in));
+}
+.hhand .card {
+  margin-left: calc(min(var(--hand-step), (100% - var(--card-w)) / 12) - var(--card-w));
+}
+.hhand .card:first-child {
+  margin-left: 0;
+}
+.hbroken {
+  position: absolute;
+  top: calc(var(--card-w) * 4.94 - 10px);
+  height: 20px;
+  display: flex;
+  align-items: center;
+}
+
+/* Whether hearts are broken, Hearts' trump chip, at every size: level with your pile, below the card you play and
+   clear of every name (a chip by a name is that seat's, as Euchre's maker chip is), ending short of your pile and
+   its widest tally ("13 Q♠"), so the longer word grows out to the left, under the left seat's hand. */
+.felt .hbroken {
+  left: auto;
+  /* Whichever reaches further left: the tally, about 3.5rem wide on the pile's centre, or the pile itself. */
+  right: calc(100% - min(var(--card-w) * 2.34 - 1.75rem, var(--card-w) * 1.72) + 4px);
+  justify-content: flex-end;
+  white-space: nowrap;
+}
+.felt .hbroken--not {
+  opacity: 0.75;
+}

@@ -1,0 +1,467 @@
+/* SPDX-License-Identifier: AGPL-3.0-or-later */
+/* tiny-deal · Notes: what is written on the household tables is written by hand on paper laid on them. On the
+   kitchen table (wood) that is the game's name, every seat's name, the line saying whose turn it is and who won,
+   each on a ruled index card: small type straight on the wood was hard to read, and paper is what a kitchen table
+   would have. On black vinyl it is each seat's name, on a sticky note. Plain paper, clean cut, a soft contact
+   shadow, a touch off square; no curl, no tape. The paper follows the writing, not its invisible target or the
+   room the layout keeps for it. The hand is Patrick Hand, chosen for legibility; it is bundled, and only
+   downloaded when one of these tables is on. */
+
+:root[data-texture='wood'] {
+  /* A loop drawn round something, by pen, overshooting where it started. */
+  --pen-loop: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 40' preserveAspectRatio='none'%3E%3Cpath d='M62 5C84 4 98 11 97 21C96 31 74 37 48 36C22 35 3 30 3 20C3 10 22 4 50 4C63 4 72 6 78 10' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E");
+  --note-paper: #f5efdf;
+  --note-ink: #282823;
+  --note-ink-dim: #57564e;
+  --note-rule: rgba(75, 113, 145, 0.24);
+  --note-edge: rgba(61, 42, 24, 0.17);
+  --note-font: 'Whimsy Suits', 'Patrick Hand', 'Instrument Sans Variable', system-ui, sans-serif;
+}
+:root[data-texture='wood'] :is(.feltbar__title, .kit-name__text, .kit .status__text, .gameover__headline) {
+  position: relative;
+  isolation: isolate;
+  /* A scrap of paper lying flat: only its contact shadow. */
+}
+:root[data-texture='wood'] :is(.feltbar__title, .kit-name__text, .kit .status__text)::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+}
+
+/* The game's name. Its words sit exactly where they do on every other surface, and the line keeps the title's
+   height. */
+:root[data-texture='wood'] .feltbar__title {
+  --note-turn: -1.6deg;
+  font-size: 1.3rem;
+  line-height: 1.275rem;
+}
+
+/* Every seat's name, each scrap turned its own way. */
+:root[data-texture='wood'] .kit-name__text {
+  padding: 1px 10px 0;
+  border-radius: 0;
+}
+:root[data-texture='wood'] :is(.table__row--opp, .snseat--top, .kit4__top, .kit3__name--right) .kit-name__text {
+  --note-turn: 1.2deg;
+}
+:root[data-texture='wood'] :is(.kit4__left, .kit3__name--left) .kit-name__text {
+  --note-turn: -2deg;
+}
+:root[data-texture='wood'] .kit4__right .kit-name__text {
+  --note-turn: 1.8deg;
+}
+:root[data-texture='wood'] :is(.table__row--me, .snseat--bottom, .kit4__you, .kit3__you) .kit-name__text {
+  --note-turn: -0.7deg;
+}
+
+/* A seat's name and its waiting mark share exactly the same centre: the paper is registered to the visible
+   writing, not to an AI's hidden level, 27px tall at the default type size, with the ring 1px inside its edges. */
+:root[data-texture='wood'] .felt .table .kit-name__text {
+  --index-name-line: 1.25rem;
+  font-family: var(--note-font);
+  font-size: 1.0625rem;
+  font-weight: 400;
+  line-height: var(--index-name-line);
+  color: var(--note-ink);
+  text-shadow: none;
+  --seat-paper-h: calc(var(--index-name-line, 1.25rem) + 7px);
+  --seat-mark-h: calc(var(--seat-paper-h) - 2px);
+  --seat-mark-inset: 1px;
+}
+:root[data-texture='wood'] .felt .table .kit-name__text::before {
+  top: -2px;
+  bottom: auto;
+  left: 0;
+  right: 0;
+  height: calc(var(--index-name-line) + 7px);
+}
+
+/* The seat owns the paper, steady for the seat. */
+:root[data-surface='charcoal'] .felt .table .kit-name__text[data-seat='1'] {
+  --sticky-paper: #bcd8e5;
+  --sticky-turn: 1.8deg;
+}
+:root[data-surface='charcoal'] .felt .table .kit-name__text[data-seat='2'] {
+  --sticky-paper: #e9c4ca;
+  --sticky-turn: -2.2deg;
+}
+:root[data-surface='charcoal'] .felt .table .kit-name__text[data-seat='3'] {
+  --sticky-paper: #c5ddbe;
+  --sticky-turn: 1.1deg;
+}
+:root[data-surface='charcoal'] .felt .table .kit-name__text[data-seat='4'] {
+  --sticky-paper: #e9cba9;
+  --sticky-turn: -0.7deg;
+}
+
+/* Handwriting only: the fitted size, line box, width and clipping stay. */
+:root[data-surface='charcoal'] .felt .table .kit-name__text {
+  --sticky-mark: none;
+  font-family: var(--note-font, 'Patrick Hand'), var(--font);
+  font-weight: 400;
+  font-synthesis: none;
+  letter-spacing: 0;
+  color: var(--sticky-ink);
+  text-shadow: none;
+  border-color: transparent;
+  background-color: transparent;
+  box-shadow: none;
+}
+:root[data-surface='charcoal'] .felt .table button.kit-name__text:not(.kit-name__text--ai):focus-visible {
+  outline: 2px solid var(--on-surface);
+  outline-offset: 3px;
+}
+:root[data-texture='wood'] .kit-name {
+  /* Room for the circle, clear of the Dealer's puck. */
+  gap: 12px;
+}
+
+/* What the table is waiting on, in the action row: pencil-grey, and ink when it is you. */
+:root[data-texture='wood'] .kit .status__text {
+  --note-turn: 0.8deg;
+  padding: 2px 11px 1px;
+  font-size: 1.0625rem;
+  line-height: 1.25;
+}
+
+/* Nothing to say, no scrap. */
+:root[data-texture='wood'] .kit .status__text:empty {
+  padding: 0;
+}
+
+/* Who won, over the podium. */
+:root[data-texture='wood'] .gameover__headline {
+  --note-turn: -1.2deg;
+  padding: 4px 14px 3px;
+  font-size: 1.4rem;
+  line-height: 1.15;
+}
+
+/* The seating screen's seats: each a note too, a little bigger, with the name over its second line (a level,
+   "Ready", "not yet"). A seat you can tap (an AI's level) is still a button; only its paper and its ink change. */
+:root[data-texture='wood'] .seat-s {
+  position: relative;
+  isolation: isolate;
+  border-radius: 0;
+  box-shadow: none;
+  background: none;
+}
+
+/* At seating the second line really exists, so these get a whole index card, not the one-line strip used in play. */
+:root[data-texture='wood'] .seat-s::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+}
+
+/* A clean cut edge, and one faded blue ruling near the lower edge, below the writing: enough to say "index card". */
+:root[data-texture='wood'] :is(.feltbar__title, .kit-name__text, .kit .status__text, .seat-s)::before {
+  clip-path: none;
+  border-radius: 1px;
+  background:
+    linear-gradient(var(--note-rule), var(--note-rule))
+      0 calc(100% - 4px) / 100% 1px no-repeat,
+    var(--note-paper);
+  box-shadow: 0 0 0 0.5px var(--note-edge), 0 1px 2px rgba(32, 16, 7, 0.20);
+  pointer-events: none;
+}
+
+/* The note's contact shadow is painted by the paper, not by filtering the whole component, whose descendants move. */
+:root[data-texture='wood'] :is(.feltbar__title, .kit-name__text, .kit .status__text, .gameover__headline, .seat-s) {
+  filter: none;
+  text-shadow: none;
+  color: var(--note-ink);
+  font-family: var(--note-font);
+  font-weight: 400;
+  font-synthesis: none;
+  letter-spacing: 0;
+  rotate: calc(var(--note-turn, 0deg) * 0.35);
+}
+:root[data-texture='wood'] .seat-s--pick:hover {
+  box-shadow: none;
+}
+:root[data-texture='wood'] .seat-s--pick:hover::before {
+  --note-paper: #fff9ec;
+}
+:root[data-texture='wood'] .seat-s--top {
+  --note-turn: 1.4deg;
+}
+:root[data-texture='wood'] .seat-s--left {
+  --note-turn: -2.2deg;
+}
+:root[data-texture='wood'] .seat-s--right {
+  --note-turn: 1.9deg;
+}
+:root[data-texture='wood'] .seat-s--bottom {
+  --note-turn: -0.8deg;
+}
+:root[data-texture='wood'] .seat-s__name {
+  font-synthesis: none;
+  font-size: 1.2rem;
+  line-height: 1.15;
+}
+:root[data-texture='wood'] .seat-s__mark,
+:root[data-texture='wood'] .seat-s--ai .seat-s__mark {
+  font-family: var(--note-font);
+  font-weight: 400;
+  font-size: 0.9375rem;
+  line-height: 1.15;
+  color: var(--note-ink-dim);
+}
+:root[data-texture='wood'] .seat-s--ready .seat-s__mark {
+  color: #2e6a3a;
+}
+:root[data-texture='wood'] .seat-s__dots i {
+  background: color-mix(in srgb, var(--note-ink) 28%, transparent);
+}
+:root[data-texture='wood'] .seat-s__dots i.seat-s__dot--on {
+  background: var(--note-ink);
+}
+
+/* Your name, written in on your own note. */
+:root[data-texture='wood'] .seat-s__input {
+  font-synthesis: none;
+  font-size: max(1.2rem, 16px);
+}
+:root[data-texture='wood'] .seat-s__input::placeholder {
+  color: var(--note-ink-dim);
+}
+:root[data-texture='wood'] :is(.seat-s__input:hover, .seat-s__input:placeholder-shown) {
+  border-bottom-color: var(--note-ink-dim);
+}
+:root[data-texture='wood'] .seat-s__input:focus {
+  border-bottom-color: var(--note-ink);
+}
+:root[data-texture='wood'] :is(.seat-s__name, .seat-s__input) {
+  color: var(--note-ink);
+  font-family: var(--note-font);
+  font-weight: 400;
+}
+
+/* The table is waiting on this seat: circled in pen, as a name is at the table. */
+:root[data-texture='wood'] .seat-s--waiting {
+  background: none;
+}
+:root[data-texture='wood'] .seat-s--waiting::after {
+  content: '';
+  position: absolute;
+  inset: -7px -10px -6px;
+  background: var(--accent);
+  mask: var(--pen-loop) center / 100% 100% no-repeat;
+  pointer-events: none;
+}
+
+/* An AI's level, on its note, and the dots under it: in the note's ink. */
+:root[data-texture='wood'] .kit-name__level {
+  font-weight: 400;
+  color: var(--note-ink-dim);
+  opacity: 1;
+}
+:root[data-texture='wood'] .kit-name__text--ai {
+  /* A tighter line, so the dots clear the hand's descenders and the note still fits the label's 26px. */
+  padding-bottom: 6px;
+}
+
+/* An AI's paper is not drawn against its full two-line box. */
+:root[data-texture='wood'] .felt .table .kit-name__text--ai::before {
+  content: none;
+}
+:root[data-surface='charcoal'] .felt .table .kit-name__text--ai::before {
+  content: none;
+}
+
+/* Oh Sh*t clips its names for their ellipsis, which cut the notes' edges: an AI's name ellipsizes in its own
+   lines, so its box need not clip there. */
+:root[data-surface='charcoal'] .felt .table .kit5__col .kit-name__text--ai {
+  overflow: visible;
+}
+:root[data-texture='wood'] .kit-name__dots i {
+  background: color-mix(in srgb, var(--note-ink) 28%, transparent);
+}
+
+/* The level's place is kept, but it never shows below the one-line card. */
+:root[data-texture='wood'] .felt .table :is(.kit-name__level, .kit-name__dots) {
+  visibility: hidden;
+}
+:root[data-texture='wood'] .kit-name__dots i.kit-name__dot--on {
+  background: var(--note-ink);
+}
+
+/* A local stacking context, so the paper stays behind the writing and above the table. */
+:root[data-texture='wood'] .felt .table :is(.kit-name__text:not(.kit-name__text--ai), .kit-name__text--ai .kit-name__labels) {
+  isolation: isolate;
+}
+
+/* People and AIs get the same piece of ruled stock. */
+:root[data-texture='wood'] .felt .table :is(.kit-name__text:not(.kit-name__text--ai), .kit-name__text--ai .kit-name__labels)::before {
+  content: '';
+  display: block;
+  position: absolute;
+  box-sizing: border-box;
+  inset: 50% var(--seat-edge) auto;
+  width: auto;
+  height: var(--seat-paper-h);
+  translate: 0 -50%;
+  transform: none;
+  clip-path: none;
+  border: 0;
+  border-radius: 1px;
+  box-shadow: 0 0 0 0.5px var(--note-edge), 0 1px 2px rgb(32 16 7 / 0.20);
+  z-index: -1;
+  pointer-events: none;
+}
+:root[data-surface='charcoal'] .felt .table .kit-name__text--ai .kit-name__labels {
+  color: var(--sticky-ink);
+  text-shadow: none;
+}
+:root[data-surface='charcoal'] .felt .table :is(.kit-name__text:not(.kit-name__text--ai), .kit-name__text--ai .kit-name__labels) {
+  isolation: isolate;
+}
+:root[data-surface='charcoal'] .felt .table :is(.kit-name__text:not(.kit-name__text--ai), .kit-name__text--ai .kit-name__labels)::before {
+  content: '';
+  display: block;
+  position: absolute;
+  box-sizing: border-box;
+  inset: 50% auto auto 50%;
+  width: max(44px, calc(100% - 2 * var(--seat-edge, -5px)));
+  /* A strip of note, not a square, which would stand proud of the name, into the action row above yours. */
+  height: 32px;
+  translate: -50% -50%;
+  rotate: var(--sticky-turn);
+  transform: none;
+  border: 0;
+  border-radius: 1px 1px 4px 1px;
+  clip-path: none;
+  box-shadow:
+    0 0 0 0.5px rgb(30 24 11 / 0.15),
+    0 1px 1px rgb(0 0 0 / 0.19),
+    1px 3px 3px -1px rgb(0 0 0 / 0.28),
+    2px 6px 6px -4px rgb(0 0 0 / 0.29);
+  z-index: -1;
+  pointer-events: none;
+  background:
+    var(--sticky-mark) center / 100% 100% no-repeat,
+    var(--sticky-crinkle) var(--crinkle-at, 0 0) / 260px 130px repeat,
+    linear-gradient(to bottom, rgb(65 53 28 / 0.065) 0, rgb(65 53 28 / 0.045) 8px, rgb(65 53 28 / 0.018) 9px, transparent 10px),
+    linear-gradient(168deg, transparent 67%, rgb(255 255 255 / 0.07) 88%, rgb(255 255 255 / 0.16) 100%),
+    var(--sticky-paper);
+}
+:root[data-surface='charcoal'] .felt .table .kit-name__text--waiting .kit-name__labels {
+  --sticky-mark: var(--sticky-loop);
+}
+:root[data-surface='charcoal'] .felt .table :is(.kit-name__text--waiting, .kit-name__text--waiting .kit-name__labels)::after {
+  content: none;
+}
+:root[data-surface='charcoal'] .felt .table .kit-name__text--clocked.kit-name__text--clocked {
+  --sticky-mark: none;
+}
+/* The number in the pen's own ink, like the ring it sits on. */
+:root:is([data-surface='charcoal'], [data-texture='wood']) .kit-name__left {
+  color: #fbf7ec;
+}
+:root[data-surface='charcoal'] .kit-name__left {
+  background: #204370;
+}
+:root[data-surface='charcoal'] .felt .table .kit-name__clock {
+  background: var(--sticky-loop) center / 100% 100% no-repeat;
+  box-shadow: none;
+}
+:root[data-surface='charcoal'] .felt .table button.kit-name__text--ai:focus-visible .kit-name__labels::before {
+  outline: 2px solid var(--on-surface);
+  outline-offset: 3px;
+}
+:root[data-texture='wood'] :is(.feltbar__title, .kit .status__text)::before,
+:root[data-texture='wood'] .felt .table :is(.kit-name__text:not(.kit-name__text--ai), .kit-name__text--ai .kit-name__labels)::before {
+  background:
+    linear-gradient(var(--note-rule), var(--note-rule))
+      0 calc(100% - 4px) / 100% 1px no-repeat,
+    var(--card-crinkle) var(--crinkle-at, 0 0) / 260px 130px repeat,
+    var(--note-paper);
+}
+:root[data-surface='charcoal'] .felt .table .kit-name__text--waiting {
+  --sticky-mark: var(--sticky-loop);
+}
+
+/* A seat's chips on the wood: paper and ink too, so a dark chip never sits dark-on-dark on the grain. */
+:root[data-texture='wood'] .kit .chip {
+  box-shadow: 0 1px 1px rgba(0, 0, 0, 0.32);
+}
+:root[data-texture='wood'] :is(.feltbar__title, .feltbar__title .door__game) {
+  color: var(--note-ink);
+}
+:root[data-texture='wood'] .feltbar--split .feltbar__title--button .door__game {
+  color: var(--note-ink);
+  font: inherit;
+}
+
+/* Black vinyl is a card night on the folding table, each seat's name handwritten on a pastel sticky note. The
+   notes name people, not game state: chips, the puck, the phase label and the strip stay as they are. The paper
+   and the pen are paint (rule 1). */
+:root[data-surface='charcoal'] {
+  --vinyl-pore: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='128' height='128' viewBox='0 0 128 128'%3E%3Cfilter id='p' x='0' y='0' width='100%25' height='100%25' color-interpolation-filters='sRGB'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.72' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix type='matrix' values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 .105 0 0 0 -.036'/%3E%3C/filter%3E%3Cpath fill='white' filter='url(%23p)' d='M0 0H128V128H0Z'/%3E%3C/svg%3E");
+  --sticky-ink: #272822;
+  --sticky-paper: #eee3a6;
+  --sticky-turn: -1.3deg;
+  /* One continuous, slightly uneven ballpoint loop, the same thickness on any note. */
+  --sticky-loop: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 40' preserveAspectRatio='none'%3E%3Cpath d='M74 5 C55 2 22 3 10 8 C2 12 3 27 12 32 C25 38 72 38 88 32 C98 28 99 13 88 8 C82 5 74 4 65 4.5' fill='none' stroke='%23204370' stroke-width='2.3' stroke-linecap='round' stroke-linejoin='round' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E");
+}
+
+/* The game's menu keeps its 44px target; its card is only 28px tall. The wordmark and the gear stay on the wood. */
+:root[data-texture='wood'] .feltbar--split .feltbar__title--button {
+  rotate: 0deg;
+  font-family: var(--note-font);
+  font-size: 1.0625rem;
+  font-weight: 400;
+  line-height: 1.25;
+  letter-spacing: 0;
+  color: var(--note-ink);
+  text-shadow: none;
+  background: transparent;
+}
+:root[data-texture='wood'] .feltbar--split .feltbar__title--button::before {
+  inset: 8px 0;
+  rotate: -0.6deg;
+}
+
+/* Preserve a clearly visible keyboard target outside the paper. */
+:root[data-texture='wood'] .feltbar--split .feltbar__title--button:focus-visible {
+  outline: 2px solid var(--on-surface);
+  outline-offset: -2px;
+}
+:root[data-texture='wood'] .feltbar--split .feltbar__chev {
+  color: var(--note-ink-dim);
+  opacity: 1;
+}
+:root[data-texture='wood'] .feltbar--split .feltbar__title--button:is(:hover, :active, .feltbar__door--open) {
+  background: transparent;
+  color: var(--note-ink);
+}
+:root[data-texture='wood'] .feltbar--split .feltbar__title--button:is(:hover, :active, .feltbar__door--open)::before {
+  --note-paper: #fff9ec;
+}
+
+/* Status and result writing can take more than one line: its paper follows its box. */
+:root[data-texture='wood'] .kit .status__text {
+  font-family: var(--note-font);
+  font-weight: 400;
+  color: var(--note-ink-dim);
+}
+:root[data-texture='wood'] .kit .status__text:not(:empty)::before {
+  inset: -2px 0 -3px;
+}
+:root[data-texture='wood'] .kit .status__text:empty::before {
+  display: none;
+}
+:root[data-texture='wood'] .kit .status__text--you {
+  color: var(--note-ink);
+}
+
+/* The chips on the wood are card stock, not notes: the HUD is the same on every table. */
+:root[data-texture='wood'] .felt :is(.tally, .trumpchip, .chip.osbid, .chip.nnbid__chip, .gwstock__count, .stock__count) {
+  font-family: var(--font);
+  background: #fbf7ec;
+  color: #1d1a16;
+  box-shadow: 0 0 0 1px rgba(22, 20, 18, 0.82), 0 1px 2px rgb(0 0 0 / 0.22);
+}

@@ -1,0 +1,506 @@
+/* SPDX-License-Identifier: AGPL-3.0-or-later */
+/* tiny-deal · The game log, in its sheet and beside the felt on a wide screen: a scorebook, not an event feed. */
+
+.cardtext {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  white-space: nowrap;
+  font-size: 1.05em;
+}
+.cardtext--red {
+  color: #e06c5c;
+}
+
+/* Four-colour on the dark interface: the same hues, lifted to read on it. */
+:root[data-colours='four'] .cardtext--D {
+  color: #72a6ea;
+}
+:root[data-colours='four'] .cardtext--C {
+  color: #6cbf83;
+}
+
+/* German Whist's trick list */
+.tricks {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  font-size: 0.9rem;
+}
+.tricks__row {
+  display: grid;
+  /* rem, not em: the header row is set smaller, and em columns would resolve against each row's own font size,
+     leaving the headers out of line. */
+  grid-template-columns: 1.6rem 3.6rem 3.6rem 1fr;
+  gap: 6px;
+  align-items: center;
+  padding: 3px 4px;
+  border-radius: 4px;
+}
+.tricks__row:nth-child(odd) {
+  background: rgba(255, 255, 255, 0.03);
+}
+.tricks__row--scoring:first-of-type,
+.tricks__row--scoring + .tricks__row:not(.tricks__row--scoring) {
+  border-top: 0;
+}
+.tricks__n {
+  color: var(--text-dim);
+  font-variant-numeric: tabular-nums;
+}
+.tricks__card {
+  display: grid;
+  /* rem again: the header row is smaller, and the gutter must match it exactly. */
+  grid-template-columns: 0.75rem auto;
+  align-items: baseline;
+  gap: 2px;
+}
+.tricks__card--won .cardtext {
+  text-decoration: underline;
+  text-decoration-color: var(--text);
+  text-underline-offset: 3px;
+  text-decoration-thickness: 2px;
+}
+.lead-mark {
+  color: var(--text-dim);
+  font-size: 0.75em;
+}
+.tricks__row--head {
+  color: var(--text-dim);
+  font-size: 0.72rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  background: none !important;
+  cursor: default;
+}
+.legend {
+  margin-top: 6px;
+}
+.elog .legend,
+.sidelog .legend {
+  margin-top: 12px;
+  color: var(--log-secondary);
+  font-size: var(--log-small);
+  line-height: 1.45;
+}
+.legend__won {
+  text-decoration: underline;
+  text-decoration-color: var(--text);
+  text-decoration-thickness: 2px;
+  text-underline-offset: 3px;
+}
+.tricks__take {
+  color: var(--text-dim);
+  font-size: 0.78rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.tricks__point {
+  color: var(--text);
+}
+.evs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+/* The events: a small ledger with a stable actor column. The same layout works for bids, passes and results. */
+:is(.elog, .sidelog) .evs {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  row-gap: 2px;
+  min-width: 0;
+}
+.sidelog__hand > summary .evs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 12px;
+}
+.ev {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 4px;
+  border-radius: 9px;
+  color: var(--text);
+  font: 500 0.8125rem/1.45 var(--font);
+  white-space: nowrap;
+}
+:is(.elog, .sidelog) .ev {
+  display: block;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  font: 500 var(--log-small) / 1.4 var(--font);
+  color: var(--log-ink);
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.sidelog__hand > summary .ev {
+  display: inline;
+  font-size: var(--log-small);
+}
+
+/* The legend's sample of italic is a word in its sentence, not an entry. */
+:is(.elog, .sidelog) .legend .ev,
+.legend .ev {
+  display: inline;
+  font: inherit;
+  font-style: italic;
+  color: inherit;
+}
+.ev__who {
+  color: var(--text-dim);
+  font-weight: 600;
+}
+.ev__what .ev__who {
+  color: var(--text);
+}
+:is(.elog, .sidelog) .ev > .ev__who {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 500;
+  color: var(--log-secondary);
+}
+:is(.elog, .sidelog) .ev__what .ev__who {
+  color: var(--log-ink);
+  font-weight: 600;
+}
+.sidelog__hand > summary .ev__who {
+  margin-right: 4px;
+}
+
+/* Only you saw it (your pass, your bid, your draw): italic, as the legend promises. */
+.ev--mine {
+  font-style: italic;
+}
+:is(.elog, .sidelog) .ev--mine {
+  font-style: italic;
+}
+
+/* Someone else's private move: that it happened, and nothing more. */
+.ev--hidden,
+.ev--quiet {
+  color: var(--text-dim);
+}
+:is(.elog, .sidelog) :is(.ev--hidden, .ev--quiet) {
+  background: none;
+  box-shadow: none;
+  color: var(--log-secondary);
+}
+.ev,
+.ev--hidden,
+.ev--quiet,
+.ev--result {
+  background: none;
+  box-shadow: none;
+  padding: 0 3px;
+}
+
+/* A result is information, not a filled control. */
+:is(.elog, .sidelog) .ev--result {
+  background: none;
+  box-shadow: none;
+  font-weight: 600;
+  color: var(--log-ink);
+}
+
+/* Only use the two-column form when both fields actually exist. */
+:is(.elog, .sidelog) .ev:has(> .ev__who + .ev__what) {
+  display: grid;
+  grid-template-columns: var(--log-actor) minmax(0, 1fr);
+  align-items: baseline;
+  column-gap: 8px;
+}
+:is(.elog, .sidelog) .ev__what {
+  min-width: 0;
+}
+
+/* The trick table: a column per seat, you first, then round the table. Accounting-style: the lead mark has a
+   gutter of its own and every card is right-aligned in a fixed column, so a ▸ never nudges a card out of line with
+   the ones above and below it. rem, not em (rule 5): the header row is set smaller. */
+.tt__row > * {
+  padding: 2px 0;
+}
+:is(.elog, .sidelog) .tt__row {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  align-items: baseline;
+  min-width: 0;
+  border-radius: 0;
+}
+:is(.elog, .sidelog) .tt__row > * {
+  min-width: 0;
+  padding-block: 3px;
+}
+:is(.elog, .sidelog) .tt__row:nth-child(even):not(.tt__row--head) {
+  background: var(--log-stripe);
+}
+:is(.elog, .sidelog) .tt__row--head {
+  background: none;
+  border-bottom: 1px solid var(--log-rule);
+}
+:is(.elog, .sidelog) .tt__row--head > * {
+  padding-top: 2px;
+  padding-bottom: 5px;
+  font-size: var(--log-caption);
+  font-weight: 600;
+  color: var(--log-secondary);
+}
+.sidelog .tt__row > * {
+  padding-block: 2px;
+}
+.tt__n {
+  font-variant-numeric: tabular-nums;
+}
+:is(.elog, .sidelog) .tt__n {
+  color: var(--log-quiet);
+  font-size: var(--log-small);
+}
+.tt__card {
+  font-variant-numeric: tabular-nums;
+}
+:is(.elog, .sidelog) .tt__card {
+  justify-self: end;
+  white-space: nowrap;
+}
+:is(.elog, .sidelog) .tt__row--head .tt__card {
+  /* A four-letter name over a narrow column (six at the table) reaches into the gap before it. */
+  max-width: calc(100% + var(--tt-gap));
+  margin-left: calc(var(--tt-gap) * -1);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.tt__cell--won .cardtext {
+  text-decoration: underline;
+}
+:is(.elog, .sidelog) .tt__cell--won .cardtext {
+  text-decoration-line: underline;
+  text-decoration-color: var(--log-ink);
+  text-decoration-thickness: 2px;
+  text-underline-offset: 3px;
+}
+.tt__note {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+:is(.elog, .sidelog) .tt {
+  --tt-number: 1.25rem;
+  --tt-note: 0px;
+  --tt-gap: 0.375rem;
+  --tt-lead: 0.75rem;
+  --tt-value: 1.95rem;
+  display: grid;
+  /* Seat columns share the available width. Keep a fixed internal gutter for the lead mark. */
+  grid-template-columns: var(--tt-number) repeat(var(--seats), minmax(0, 1fr)) var(--tt-note);
+  column-gap: var(--tt-gap);
+  min-width: 0;
+  font-size: var(--log-size);
+  line-height: 1.3;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Reserve the points column only when it carries information. */
+:is(.elog, .sidelog) .tt:has(.tt__note:not(:empty)) {
+  --tt-note: 2.25rem;
+}
+.sidelog .tt {
+  --tt-number: 1.1rem;
+  --tt-gap: 0.3125rem;
+  --tt-lead: 0.65rem;
+  --tt-value: 1.65rem;
+}
+.sidelog .tt:has(.tt__note:not(:empty)) {
+  --tt-note: 1.8rem;
+}
+:is(.elog, .sidelog) .tt__note {
+  padding-left: 0 !important;
+  padding-right: 2px;
+  text-align: right;
+  font-size: var(--log-small);
+  color: var(--log-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Each cell is allowed to grow, but the lead/card pair remains a fixed-width accounting unit, aligned to its right
+   edge. */
+:is(.elog, .sidelog) .tt__cell {
+  display: grid;
+  grid-template-columns: var(--tt-lead) var(--tt-value);
+  justify-content: end;
+  align-items: baseline;
+  min-width: 0;
+}
+:is(.elog, .sidelog) .tt__lead {
+  justify-self: end;
+  padding-right: 2px;
+  color: var(--log-secondary);
+  font-size: var(--log-caption);
+}
+
+/* The log under the scoreboard, on a wide screen (SideLog) */
+.sidelog {
+  /* Chrome, like the strip: the dark interface's own inks. */
+  flex: 1 1 0;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background: var(--strip);
+  font-size: 0.8125rem;
+  padding: 12px 14px 16px;
+}
+
+/* The log's own inks and sizes, the same in the sheet and beside the felt. */
+:is(.elog, .sidelog) {
+  --log-ink: #ece9e2;
+  --log-secondary: #b3afa8;
+  --log-quiet: #a7a39c;
+  --log-rule: #48443e;
+  --log-stripe: rgb(255 255 255 / 0.027);
+  --log-size: 0.875rem;
+  --log-small: 0.8125rem;
+  --log-caption: 0.75rem;
+  --log-heading: 0.9375rem;
+  --log-actor: 3.5rem;
+  --text: var(--log-ink);
+  --text-dim: var(--log-secondary);
+  color: var(--log-ink);
+  font-variant-numeric: tabular-nums;
+}
+
+/* A completed hand is a compact, expandable entry. */
+.sidelog__hand > summary {
+  list-style: none;
+  display: grid;
+  gap: 4px;
+  cursor: pointer;
+}
+.sidelog__hand > summary::-webkit-details-marker {
+  display: none;
+}
+.sidelog__hand > summary .elog__head::before {
+  content: '▸ ';
+  color: var(--text-dim);
+}
+.sidelog__hand[open] > summary .elog__head::before {
+  content: '▾ ';
+}
+:is(.elog, .sidelog) .elog__head {
+  display: block;
+  margin: 0 0 8px;
+  font: 600 var(--log-heading) / 1.3 var(--font);
+  color: var(--log-ink);
+  letter-spacing: -0.012em;
+  text-wrap: pretty;
+}
+
+/* The log ends with its latest hand, set off by a rule, without a badge. */
+.elog > .elog__hand:last-child > .elog__head {
+  padding-left: 10px;
+  border-left: 2px solid #c7c2b7;
+  color: #f6f3ec;
+}
+.sidelog__hand > summary .elog__head {
+  margin-bottom: 0;
+  font-size: var(--log-small);
+  color: var(--log-secondary);
+}
+.sidelog__hand[open] > summary .elog__head {
+  color: var(--log-ink);
+}
+
+/* The hand */
+.elog {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0;
+}
+
+/* Beside the felt */
+.sidelog,
+.sidelog .elog {
+  --log-size: 0.8125rem;
+  --log-small: 0.75rem;
+  --log-caption: 0.75rem;
+  --log-heading: 0.875rem;
+  --log-actor: 2.75rem;
+}
+.elog__hand {
+  min-width: 0;
+}
+.elog__hand + .elog__hand {
+  margin-top: 16px;
+  padding-top: 16px;
+  border-top: 1px solid var(--log-rule);
+}
+
+/* A little less vertical space than a sheet, never smaller handwriting. */
+.sidelog .elog__hand + .elog__hand {
+  margin-top: 12px;
+  padding-top: 12px;
+}
+
+/* The phase */
+:is(.elog, .sidelog) .elog__phase {
+  margin: 14px 0 5px;
+  font: 600 var(--log-caption) / 1.25 var(--font);
+  text-transform: uppercase;
+  letter-spacing: 0.075em;
+  color: var(--log-quiet);
+}
+:is(.elog, .sidelog) .elog__head + .elog__phase {
+  margin-top: 8px;
+}
+.sidelog .elog__phase {
+  margin-top: 10px;
+  margin-bottom: 4px;
+}
+
+/* The log's footer: a utility, not a primary action. */
+.logfoot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-inline: 16px;
+  padding-top: 4px;
+  padding-bottom: max(4px, var(--inset-bottom));
+  background: var(--panel);
+  border-top: 1px solid #45413c;
+  font: var(--type-meta);
+  color: #b3afa8;
+  font-variant-numeric: tabular-nums;
+}
+.logfoot .logfoot__copy {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  min-height: 44px;
+  min-width: 84px;
+  padding: 0 4px;
+  background: none;
+  box-shadow: none;
+  border: 0;
+  border-radius: 4px;
+  font: 600 0.875rem / 1.2 var(--font);
+  color: #ece9e2;
+  white-space: nowrap;
+}
+
+@media (hover: hover) {
+  .logfoot .logfoot__copy:hover {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+}
+
+.logfoot .logfoot__copy:focus-visible {
+  outline: 2px solid var(--page-text);
+  outline-offset: 1px;
+}

@@ -1,0 +1,195 @@
+/* SPDX-License-Identifier: AGPL-3.0-or-later */
+/* tiny-deal · Euchre's own pieces. The table is the kit's four seats (kit.css); what only Euchre has lives here:
+   the upcard on the kitty, the bidding controls, and a seat that sits out. */
+
+/* A side seat holds at most six (the Dealer, before the discard), but the most its place ever shows is a laid-down
+   hand: five cards upright, each a step down the line. That is its footprint, so a name or kitty beside it never
+   meets it. */
+.kit.kit--4.etable {
+  --laid-step: calc(var(--card-w) * 0.3);
+  --side-foot: calc(var(--back-across-h) + 4 * var(--laid-step));
+}
+.eseat--out > * {
+  /* Each part dims on its own, so the seat makes no layer that would hold its label under the flights. */
+  opacity: 0.45;
+}
+.eseat__label {
+  display: flex;
+  justify-content: center;
+}
+
+/* Euchre: the seat across's "Ordered" chip touched the rotated corners of its hand; its name and chips sit 6px
+   higher. */
+.kit4__top.eseat .eseat__label {
+  translate: 0 -6px;
+}
+
+/* The kitty: all the way at the edge by the Dealer's hand, never in the middle — below a side seat's hand, beside
+   the hand across, and beside yours, on your right. It never sits where a card lands or a name runs. */
+.ekitty {
+  position: absolute;
+  width: var(--pin-w);
+  height: var(--pin-h);
+  z-index: 1;
+}
+.ekitty .kit-pack {
+  width: 100%;
+  height: 100%;
+  --edge-step: calc(var(--pin-w) * 0.021);
+}
+.ekitty--left,
+.ekitty--right {
+  /* Just under the hand's footprint, on the side line. */
+  top: calc(var(--side-mid) + var(--side-foot) / 2 + 6px);
+  left: 50%;
+  translate: -50% 0;
+}
+.ekitty--top {
+  right: calc(50% + var(--card-w) * 1.6);
+  top: calc(var(--name2-h) + 28px);
+}
+.ekitty--bottom {
+  right: 4px;
+  top: calc(26px + 4px + var(--card-w) * 0.35);
+}
+
+/* The kitty on offer, on the Dealer's place: the pack, and the upcard on it almost centred, a few degrees off
+   square. */
+.eoffer {
+  /* Bigger than a played card: it is what the whole table is deciding about. */
+  --offer-w: calc(var(--card-w) * 1.1);
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: var(--offer-w);
+  height: calc(var(--offer-w) * 1.4);
+  z-index: 4; /* an object: under the flights and the HUD (kit.css, the table's layers) */
+  pointer-events: none;
+}
+
+/* At that size it leans toward the empty middle, clear of the Dealer's hand and, at yours, the bidding buttons. */
+.kit4__place--bottom .eoffer {
+  translate: -50% -95%;
+}
+.kit4__place--top .eoffer {
+  translate: -50% -5%;
+}
+.kit4__place--left .eoffer {
+  translate: 5% -28%;
+}
+.kit4__place--right .eoffer {
+  translate: -105% -28%;
+}
+
+/* Specific enough to beat the place's own pack size (kit.css, .kit4__place .kit-pack), which had held it at a
+   pin's size. */
+.kit4__place .eoffer .kit-pack {
+  width: 100%;
+  height: 100%;
+  --edge-step: calc(var(--offer-w) * 0.021);
+}
+.eoffer__up {
+  position: absolute;
+  inset: 0;
+  translate: 2px -3px;
+  rotate: 4deg;
+  z-index: 5;
+}
+.eoffer__up .card {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.ehand {
+  justify-content: center;
+  min-width: 0;
+  /* What the fan keeps clear on each side: none, or the kitty's width when it sits at your right (you deal). */
+  --kitty-room: 0px;
+}
+.ehand--kitty {
+  /* Both sides, so the fan stays centred, and enough for its outermost card, turned, to clear the kitty on a phone. */
+  --kitty-room: calc(var(--pin-w) + 18px);
+}
+.ehand .card {
+  /* The step is sized for six (the Dealer's, before the discard), so the fan never outgrows its room. */
+  margin-left: calc(min(var(--hand-step) * 1.4, (100% - var(--card-w) - 2 * var(--kitty-room)) / 5) - var(--card-w));
+}
+.ehand .card:first-child {
+  margin-left: 0;
+}
+.bid__first {
+  display: inline-grid;
+  justify-items: center;
+  align-items: center;
+}
+.bid__first > * {
+  grid-area: 1 / 1;
+}
+.bid__sizer {
+  visibility: hidden;
+  pointer-events: none;
+}
+
+/* The stuck dealer can't pass, so Pass isn't offered; its place stays (rule 1). */
+.bid:has(.bid__loner) .btn--primary:disabled {
+  visibility: hidden;
+}
+.bid__loner {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--on-surface);
+  white-space: nowrap;
+  font: var(--type-label);
+  min-height: 44px;
+  padding: 0 4px;
+  cursor: pointer;
+}
+.bid__loner input {
+  accent-color: var(--accent, #d9b45a);
+}
+
+/* Go alone's box is drawn, not the browser's: a quiet outlined square on the felt, ticked in card stock; the
+   turn's accent is not spent on it. */
+.bid__loner input[type='checkbox'] {
+  -webkit-appearance: none;
+  box-sizing: border-box;
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  display: grid;
+  place-items: center;
+  border: 1.5px solid color-mix(in srgb, var(--on-surface) 70%, transparent);
+  border-radius: 4px;
+  background: transparent;
+  color: #1d1a16;
+  cursor: pointer;
+}
+.bid__loner input[type='checkbox']:checked {
+  background: #fbf7ec;
+  border-color: #fbf7ec;
+}
+.bid__loner input[type='checkbox']:checked::after {
+  content: '';
+  width: 5px;
+  height: 9px;
+  border: solid currentColor;
+  border-width: 0 2px 2px 0;
+  transform: translateY(-1px) rotate(45deg);
+}
+.bid__loner input[type='checkbox']:focus-visible {
+  outline: 2px solid var(--on-surface);
+  outline-offset: 3px;
+}
+
+/* Go alone is a modifier on the one button it changes; the button's two wordings share a cell. */
+.bid__words {
+  display: inline-grid;
+}
+.bid__words > span {
+  grid-area: 1 / 1;
+}
+.bid__word--off {
+  visibility: hidden;
+}

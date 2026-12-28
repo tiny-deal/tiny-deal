@@ -1,0 +1,122 @@
+/* SPDX-License-Identifier: AGPL-3.0-or-later */
+/* tiny-deal · Motion: the flight overlay a travelling card lives in, the flip-in a card arrives with, and the
+   sheets' slide. */
+
+@keyframes sheet-in {
+  from {
+    transform: translateY(24px);
+    opacity: 0;
+  }
+  to {
+    transform: none;
+    opacity: 1;
+  }
+}
+
+.flights {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 50;
+}
+.flight {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform-origin: center;
+  will-change: transform, opacity;
+  /* A card's own corners (cards.css). */
+  border-radius: 7% / 5%;
+}
+.flight .card {
+  width: 100%;
+  height: 100%;
+  box-shadow: none;
+  transition: none;
+  animation: none;
+}
+
+/* A flying card's shadows (Motion.tsx, castsOf), under the card: the very ones it lies with at each end, each laid
+   out at the card's size there and scaled with it, so nothing changes as it lands. Drawn once each; only their
+   opacity animates. */
+.flight__cast {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform-origin: 0 0;
+  border-radius: 7% / 5%;
+}
+.flight__cast--flat {
+  box-shadow: var(--elev-flat);
+}
+.flight__cast--rest {
+  box-shadow: var(--elev-1);
+}
+.flight__cast--raised {
+  box-shadow: var(--elev-2);
+}
+
+/* A pack on the move carries its side (Motion.tsx, PackSide), drawn as it is where the pack lies (Kit.tsx, packSide). */
+.flight__side,
+.flight__side > span {
+  position: absolute;
+  inset: 0;
+  border-radius: 7% / 5%;
+}
+.flight__band {
+  background: var(--edge-a);
+}
+.flight__band--b {
+  background: var(--edge-b);
+}
+.flight__band--last {
+  box-shadow: 0 0 0 0.5px rgba(0, 0, 0, 0.3);
+}
+.flight__under {
+  box-shadow: 0 0 4px rgba(0, 0, 0, 0.28);
+}
+
+/* The back laid over a card that turns over in flight, or the small face over one that lands small (Motion.tsx,
+   FlightEl). */
+.flight__over {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  will-change: opacity;
+}
+.flight-probe {
+  position: absolute;
+  visibility: hidden;
+  pointer-events: none;
+}
+.card--ghost {
+  visibility: hidden;
+}
+
+/* A card that has just been picked up and sorted in. */
+.card--arrive {
+  /* Turned toward you, edge-on to flat: a short ripple across the hand, not a second flight. */
+  animation: card-arrive var(--turn-time, 144ms) cubic-bezier(0.2, 0.8, 0.3, 1) both;
+}
+
+@keyframes card-arrive {
+  from {
+    transform: scaleX(0.08);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .card--arrive {
+    animation: none;
+  }
+}
+
+/* Flights inside a table's stage (Motion's `within`, every table flight): its own coordinates, over the table's
+   objects and under its HUD (kit.css, the table's layers). */
+.flights--within {
+  position: absolute;
+  z-index: var(--z-flight, 5);
+}
