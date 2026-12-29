@@ -51,13 +51,13 @@ Laconic. Say what happens, clearly enough to be understood in one reading.
 The notice, shown once where a player first meets a table, centered on the
 table, in the owner's words (2026-10-18, their re-voicing of the bullets
 that replaced *Sounds good* and *Choose* the day before; the lines on visits
-and on which games people enjoy are Claude's draft of 2026-12-28), with the vote's
+are Claude's draft of 2026-12-28, and the first line is the owner's of 2026-12-29), with the vote's
 rule put exactly ("at least half the people", not "a majority"):
 
 > **Privacy notice**
 >
-> - We record the games you play, to tune the AI players and to see which games
->   people enjoy.
+> - We record the games you play, for AI tuning, usage research, and to make
+>   the app better.
 > - Records are anonymous. We don't keep names, only cards and game moves.
 > - We count visits. Once a day, your browser tells us if you are new or coming
 >   back, and if you played. It doesn't say who you are, and we keep only the
@@ -82,7 +82,7 @@ Keep-stats ID is never called anonymous: it links games, which makes it
 pseudonymous. *In a future release* stays until "Your stats" is built
 (*Build order*), and comes out of the notice and the Keep-stats line with
 it. Under the levels in Settings the notice is one line: *We record the
-games you play, to tune the AI players and to see which games people enjoy.
+games you play, for AI tuning, usage research, and to make the app better.
 Records are anonymous: we don't keep names, only cards and game moves. We also
 count visits, and keep only the totals.*
 
@@ -183,7 +183,9 @@ Each one is cheap now and expensive to retrofit.
      Chart, so the server still accepts all five);
    - each seat: human (and its hash, if Keep stats) or AI (and the level it
      started at);
-   - the result, the **date only**, and the app version, so old games still
+   - the result, the **date only** with its time zone (US Eastern for every player, so
+     it says nothing of them; a record with no zone is older and in UTC, and as the
+     time was never kept it can't be moved), and the app version, so old games still
      replay after a rule change, and a level's games split by what the level
      was: Easy and Medium are the shared engine's presets from 2026-10-18
      (notebook 183), each game's own heuristics before; Hard is the engine
@@ -194,6 +196,9 @@ Each one is cheap now and expensive to retrofit.
      games carry the site of the browser that opened it). Not a person,
      only a place, the same for everyone on that site.
 
+   The live page (ADR 0020) says when a game was last heard from, from AWS's own list of the last day's changes. No
+   time goes into a record.
+
    Deliberately not stored: names, room codes (they get pasted into chats,
    which links a record to a conversation), seat tokens, exact times, and
    time spent per move.
@@ -202,7 +207,11 @@ Each one is cheap now and expensive to retrofit.
    then turns true); German Whist, dealt once, is written at its end. The
    server keeps each write honest: the moves already stored must be the
    first moves of the new write, so a record only ever carries on, and a
-   finished one never changes. A game ended early stays as its finished
+   finished one never changes. Only the moves are compared, not `by`: a
+   browser may learn who chose the last card after sending it. Until
+   2026-12-29 `by` was compared too, so most solo games before that release
+   stop after their first hand or two, `complete: false`, though they were
+   played on. A game ended early stays as its finished
    hands left it, `complete: false`; it is not counted as resigned. The
    disclosure says *after every hand*, and changed with this rule (the
    notice is shown once more to everyone who saw the old one).
@@ -239,7 +248,8 @@ done privately (the owner, 2026-10-11; docs/lab-dashboard.md, private
 views): `records-pull --pseudonyms` labels each ID by a letter, in memory,
 into a file outside the repo; the hash is never printed or written. Nothing
 grouped by ID is published: the strength dashboard's rows for single players
-(ADR 0018) are behind the pre-release site's lock, with no letter and no count.
+(ADR 0018) are behind the pre-release site's lock, with no letter and no count, and so is the
+usage dashboard (ADR 0019), where each ID is a number and every game a dot.
 
 ## Build order
 

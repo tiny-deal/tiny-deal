@@ -27,8 +27,9 @@ export function trickFlights({ table, root, view, seq, you, posed = true }: {
 
   /** A card from its seat (yours from where you tapped it) to its paper, at the slot's angle plus its rest pose. */
   function play({ seat, card }: TrickPlay): void {
-    // A remembered tap is only ever yours: another seat's card must never fly from where you tapped a same-named one.
-    const tapped = seat === you ? takeFrom(card) : undefined;
+    // A remembered tap is only ever yours: another seat's card must never fly from where you tapped a same-named one. It
+    // leaves from its own place if its hand is face up (OpenHand.tsx), or the middle of its backs.
+    const tapped = seat === you ? takeFrom(card) : (lieIn(card, `seat-${seat}`) ?? undefined);
     const from = tapped?.rect ?? rect(seat === you ? 'hand' : `seat-${seat}`);
     const slot = `slot-${seat}`;
     // Every measure before any card is hidden.
@@ -37,7 +38,7 @@ export function trickFlights({ table, root, view, seq, you, posed = true }: {
     // The hand this flight belongs to, taken now: a flight that lands in the next hand reveals nothing.
     const land = landing();
     hide([card]);
-    void motion.fly({ card, from, to, kind: 'play', seed: seq, fromAngle: tapped?.angle, fromElev: tapped?.raised ? 'raised' : 'rest', toAngle }).then(() => land([card]));
+    void motion.fly({ card, from, to, kind: 'play', seed: seq, fromAngle: tapped?.angle, fromElev: tapped && 'raised' in tapped && tapped.raised ? 'raised' : 'rest', toAngle }).then(() => land([card]));
   }
 
   /**

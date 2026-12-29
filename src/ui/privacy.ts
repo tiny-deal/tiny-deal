@@ -16,10 +16,10 @@ const LEVEL_KEY = 'whimsy-whist:privacy:v1';
  *  arrival, to a room you sit at. */
 const STATS_KEY = 'whimsy-whist:stats-id:v1';
 /** The one-time disclosure notice has been seen. */
-/** v3 since visits are counted (2026-12-28), v2 since games are recorded as
+/** v4 since games are watched back (2026-12-29), v3 since visits are counted (2026-12-28), v2 since games are recorded as
  *  they go (2026-10-04): what is kept changed, so everyone is told once more. */
-const NOTICE_KEY = 'whimsy-whist:disclosed:v3';
-const OLD_NOTICE_KEYS = ['whimsy-whist:disclosed:v1', 'whimsy-whist:disclosed:v2'];
+const NOTICE_KEY = 'whimsy-whist:disclosed:v4';
+const OLD_NOTICE_KEYS = ['whimsy-whist:disclosed:v1', 'whimsy-whist:disclosed:v2', 'whimsy-whist:disclosed:v3'];
 /** The id of the last solo record the server accepted, so a reload does not
  *  resend a finished game. */
 const SENT_KEY = 'whimsy-whist:recorded:v1';
@@ -159,7 +159,7 @@ export function recordSalt(): string {
  *  page's (PrivacyPage.tsx). */
 export const NOTICE_TITLE = 'Privacy notice';
 export const NOTICE_LINES = [
-  'We record the games you play, to tune the AI players and to see which games people enjoy.',
+  'We record the games you play, for AI tuning, usage research, and to make the app better.',
   "Records are anonymous. We don't keep names, only cards and game moves.",
   "We count visits. Once a day, your browser tells us if you are new or coming back, and if you played. It doesn't say who you are, and we keep only the totals.",
   "Turn on Keep stats to link your games to a random ID, so you can see your stats in a future release. This will associate the ID with your device's browser.",
@@ -169,7 +169,7 @@ export const NOTICE_LINES = [
 export const NOTICE_WHERE = 'Change privacy settings with the gear in the top right.';
 
 /** The notice in one line, under the three levels in Settings. */
-export const DISCLOSURE = "We record the games you play, to tune the AI players and to see which games people enjoy. Records are anonymous: we don't keep names, only cards and game moves. We also count visits, and keep only the totals.";
+export const DISCLOSURE = "We record the games you play, for AI tuning, usage research, and to make the app better. Records are anonymous: we don't keep names, only cards and game moves. We also count visits, and keep only the totals.";
 
 export const LEVEL_LABELS: Record<Privacy, string> = {
   private: 'Private',

@@ -25,6 +25,9 @@ import { homeHref } from './gameList';
 const Lab = lazy(() => import('./lab/Lab').then((m) => ({ default: m.Lab })));
 const Tester = lazy(() => import('./Tester').then((m) => ({ default: m.Tester })));
 const StrengthPage = lazy(() => import('./lab/StrengthPage').then((m) => ({ default: m.StrengthPage })));
+const Daily = lazy(() => import('./daily/Daily').then((m) => ({ default: m.Daily })));
+const LivePage = lazy(() => import('./lab/LivePage').then((m) => ({ default: m.LivePage })));
+const UsagePage = lazy(() => import('./lab/UsagePage').then((m) => ({ default: m.UsagePage })));
 // So is the pretend friend, which only a pre-release tab that asked for one ever fetches (friend/mode.ts).
 const FriendPanel = lazy(() => import('./friend/FriendPanel').then((m) => ({ default: m.FriendPanel })));
 
@@ -78,6 +81,9 @@ export function Root() {
   // How strong the AIs are, on the same terms (docs/lab-dashboard.md, Strength).
   const [tester] = useState(() => new URLSearchParams(location.search).has('tester'));
   const [strength] = useState(() => FEATURES.lab && pathIs('strength'));
+  const [daily] = useState(() => FEATURES.daily && pathIs('daily'));
+  const [live] = useState(() => FEATURES.lab && pathIs('live'));
+  const [usage] = useState(() => FEATURES.lab && pathIs('usage'));
   if (lab)
     return (
       <Suspense fallback={null}>
@@ -95,6 +101,24 @@ export function Root() {
     return (
       <Suspense fallback={null}>
         <StrengthPage />
+      </Suspense>
+    );
+  if (live)
+    return (
+      <Suspense fallback={null}>
+        <LivePage />
+      </Suspense>
+    );
+  if (usage)
+    return (
+      <Suspense fallback={null}>
+        <UsagePage />
+      </Suspense>
+    );
+  if (daily)
+    return (
+      <Suspense fallback={null}>
+        <Daily />
       </Suspense>
     );
   return <Home />;

@@ -95,7 +95,7 @@ async function shoot(dir, only, named) {
       // A browser of its own: pages sharing one share their settings too, and the last to load picks the table.
       const ctx = await browser.newContext(opts);
       await ctx.addInitScript(() => {
-        localStorage.setItem('whimsy-whist:disclosed:v3', '1');
+        localStorage.setItem('whimsy-whist:disclosed:v4', '1');
         let n = 1;
         Math.random = () => (n = (n * 16807) % 2147483647) / 2147483647;
         crypto.getRandomValues = (a) => a.map((_, i) => (a[i] = Math.floor(Math.random() * 2 ** 32)));

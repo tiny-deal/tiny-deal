@@ -29,6 +29,11 @@ export const FEATURES = {
   friend: APP_CHANNEL !== 'prod',
   /** The demo, the app playing itself (demo/mode.ts), and its switch in Player Settings. */
   demo: APP_CHANNEL !== 'prod',
+  /**
+   * The daily moonshot (docs/daily.md): its page at `/daily` and its row on Home. Hidden on the released site until the
+   * owner has decided how it feels (2026-12-29).
+   */
+  daily: APP_CHANNEL !== 'prod',
   /** X-ray, the live outlines (xray/mode.ts), and its switch in Player Settings. */
   xray: APP_CHANNEL !== 'prod',
 };

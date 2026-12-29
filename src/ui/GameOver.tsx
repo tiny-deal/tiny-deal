@@ -211,7 +211,17 @@ export function GameOver({
       </div>
     </div>
   );
-  const confetti = (
+  return (
+    <>
+      {spots.stage ? createPortal(podium, spots.stage) : null}
+      {spots.felt ? createPortal(<Confetti />, spots.felt) : null}
+    </>
+  );
+}
+
+/** A thin handful, drifting down once onto the felt: portal it into `.felt`, under the cards. */
+export function Confetti() {
+  return (
     <div className="confetti" aria-hidden="true">
       {Array.from({ length: 17 }, (_, i) => (
         <i
@@ -229,12 +239,6 @@ export function GameOver({
         />
       ))}
     </div>
-  );
-  return (
-    <>
-      {spots.stage ? createPortal(podium, spots.stage) : null}
-      {spots.felt ? createPortal(confetti, spots.felt) : null}
-    </>
   );
 }
 

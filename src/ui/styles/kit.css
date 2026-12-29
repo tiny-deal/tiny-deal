@@ -1492,3 +1492,35 @@ button.kit-name__text:focus-visible {
   border-radius: 4px;
   box-shadow: 0 0 0 1px rgba(22, 20, 18, 0.82), 0 1px 2px rgb(0 0 0 / 0.22);
 }
+
+/* Another seat's hand face up (OpenHand.tsx): a row, or a column of upright cards for a side seat, sized by its table
+   (--open-w a card, --open-step the strip of it that shows). A column is centred on the thirteen it may hold. */
+.openhand .card {
+  width: var(--open-w);
+  height: calc(var(--open-w) * 1.4);
+}
+.openhand--row .card:not(:first-child) {
+  margin-left: calc(var(--card-w) * 0.44 - var(--open-w));
+}
+.openhand--column .card {
+  position: absolute;
+  left: 0;
+  top: calc((12 - (var(--n) - 1)) / 2 * var(--open-step) + var(--i) * var(--open-step));
+}
+.openhand--column .card__rank {
+  font-size: 38cqw;
+}
+.openhand--row {
+  display: flex;
+  justify-content: center;
+}
+.openhand--column .card__corner {
+  flex-direction: row;
+  align-items: center;
+  gap: 5cqw;
+  top: 5cqw;
+  left: 7cqw;
+}
+.openhand--column .card__suit {
+  font-size: 32cqw;
+}

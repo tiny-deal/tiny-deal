@@ -44,3 +44,29 @@
 .felt .hbroken--not {
   opacity: 0.75;
 }
+
+/* Every hand face up (kit/OpenHand.tsx; the daily moonshot). The hand across is wide enough to read every index; a side
+   hand is a column of upright cards from the names' line down past yours, so the names get a line of their own over it.
+   All of it is in card widths, for the fitter. */
+.kit.kit--4.htable--open {
+  --open-w: calc(var(--card-w) * 0.84);
+  --open-step: calc(var(--card-w) * 0.345);
+  --side-foot: calc(var(--open-step) * 12 + var(--open-w) * 1.4);
+  /* Names on one line, with nothing under them: no levels to pick, and no puck, one hand having no next Dealer. */
+  --name2-h: 30px;
+  grid-template-rows: minmax(0, 1fr) calc(var(--name2-h) * 2 + 4px + var(--open-w) * 1.4) var(--mid-h) var(--actions-row) calc(26px + 4px + var(--hand-h));
+}
+.htable--open :is(.kit4__top, .kit4__left, .kit4__right) :is(.kit-name__chips, .kit-puck) {
+  display: none;
+}
+.htable--open :is(.kit4__top, .kit4__left, .kit4__right) .kit-name--chips {
+  row-gap: 0;
+}
+.htable--open :is(.kit4__left, .kit4__right) > .openhand {
+  position: absolute;
+  left: 50%;
+  top: var(--side-mid);
+  translate: -50% -50%;
+  width: var(--open-w);
+  height: var(--side-foot);
+}

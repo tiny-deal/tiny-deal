@@ -13,10 +13,11 @@
  * links to the game's own address, which a game's link has always opened straight away, with `?go=` saying what to do
  * on arrival (Root.tsx).
  */
-import { Component, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { GAMES, gameHref, seatsText, type GameInfo, type GameKey } from './gameList';
-import { PREVIEW_GAMES, type LoggedAction } from '../rooms/protocol';
+import { PREVIEW_GAMES } from '../rooms/protocol';
 import { CardView, SuitMark } from './CardView';
+import { FEATURES } from './features';
 import { FeltBar } from './Felt';
 import { Sheet } from './Sheet';
 import { Settings } from './Settings';
@@ -24,9 +25,8 @@ import { loadPrefs, savePrefs, type Prefs } from './storage';
 import { applyLook } from './look';
 import { hasUnfinished, useLocalRoom } from './useLocalRoom';
 import { BackdropContext } from './stage';
-import type { RoomController } from './useRoom';
-import type { RoomSeatContext } from './useRoomLink';
-import { GAME_UI, useGameApp } from './gameRegistry';
+import { GATHER_MS, Layer, MatchTable, Quietly } from './MatchTable';
+import { GAME_UI } from './gameRegistry';
 import { APP_CHANNEL } from '../version';
 
 /**
@@ -391,6 +391,7 @@ function Directory({ onChoose }: { onChoose(game: GameKey): void }) {
   );
   return (
     <section className="splash__directory" aria-label="Choose a game">
+      {FEATURES.daily && <DailyRow />}
       <label className="splash__find">
         <span className="splash__findicon" aria-hidden="true">
           ⌕
@@ -428,6 +429,18 @@ function Directory({ onChoose }: { onChoose(game: GameKey): void }) {
   );
 }
 
+/** The daily moonshot's door (docs/daily.md), first on Home: its name and no more (the owner, 2026-12-29). */
+function DailyRow() {
+  return (
+    <a className="splash__daily" href={gameHref('daily')}>
+      Daily Moonshot
+      <span className="splash__arrow" aria-hidden="true">
+        ›
+      </span>
+    </a>
+  );
+}
+
 /** Home's hand: five cards set down by hand, a little askew, over the wordmark. */
 function HomeHand() {
   return (
@@ -456,9 +469,6 @@ interface BehindLayer {
   /** The table coming: set up, not yet shown. */
   pending: boolean;
 }
-
-/** How long the cards take to reach the next table's deck before it deals. */
-const GATHER_MS = 560;
 
 function useBehind(chosen: GameKey | null): { game: GameKey; layers: BehindLayer[]; next(): void } {
   const nextKey = useRef(1);
@@ -494,124 +504,9 @@ function useBehind(chosen: GameKey | null): { game: GameKey; layers: BehindLayer
   return { game: current.game, layers, next };
 }
 
-/**
- * One table behind the menu. Going, its cards fly from wherever they lie straight to the next table's deck, which then
- * deals (the owner, 2026-10-26: simpler than a pile before the Dealer, and plenty good enough).
- */
-function Layer({ leaving, children }: { leaving: boolean; children: ReactNode }) {
-  const ref = useRef<HTMLDivElement>(null);
-  useLayoutEffect(() => {
-    const el = ref.current;
-    if (!leaving || !el) return;
-    const cards = [...el.querySelectorAll<HTMLElement>('.card')];
-    // The next table is set up underneath, its deck where its Dealer will deal from; it may take a frame or two to
-    // appear. Failing that, the middle of the table.
-    const deck = () => {
-      const next = [...(el.parentElement?.querySelectorAll('.splash__layer:not(.splash__layer--leaving)') ?? [])].find((l) => l !== el);
-      return next?.querySelector('[data-anchor="pack"], [data-anchor="stock"]')?.getBoundingClientRect() ?? null;
-    };
-    const middle = () =>
-      (el.querySelector('.kit4__middle, .kit3__middle, .kit5__middle, .kit__middle') ?? el.querySelector('.felt'))?.getBoundingClientRect() ?? null;
-    let raf = 0;
-    let tries = 0;
-    const fly = () => {
-      const at = deck() ?? (++tries < 8 ? null : middle());
-      if (!at || at.width === 0) {
-        raf = requestAnimationFrame(fly);
-        return;
-      }
-      const tx = at.left + at.width / 2;
-      const ty = at.top + at.height / 2;
-      cards.forEach((card, i) => {
-        const r = card.getBoundingClientRect();
-        if (r.width === 0) return;
-        card.style.transition = `transform ${GATHER_MS - 160}ms cubic-bezier(0.4, 0, 0.2, 1) ${Math.min(i * 5, 80)}ms`;
-        card.style.transform = `translate(${tx - (r.left + r.width / 2)}px, ${ty - (r.top + r.height / 2)}px)`;
-      });
-    };
-    raf = requestAnimationFrame(fly);
-    return () => cancelAnimationFrame(raf);
-  }, [leaving]);
-  return (
-    <div ref={ref} className={`splash__layer ${leaving ? 'splash__layer--leaving' : ''}`}>
-      {children}
-    </div>
-  );
-}
-
-/**
- * One game's match, played on its real table. The table is a staged local one (never saved); its log is the whole
- * match from the start, and nobody at it may move (`me` is no one), so its controller applies the log one move at a
- * time, each when the table is still, with the flights of a real game. The room's `over` is the cue for the next match.
- */
+/** One game's match behind the menu: its reference match, at a staged local table (never saved). */
 function Backdrop({ game, start, onOver }: { game: GameKey; /** Shown and dealt: until then only set up, under the table going. */ start: boolean; onOver(): void }) {
-  const local = useLocalRoom(game, true);
-  const view = local.room;
+  const view = useLocalRoom(game, true).room;
   const played = view && view.phase !== 'seating' ? (view.games[view.games.length - 1] ?? null) : null;
-  const match = GAME_UI[game].backdrop!;
-  const whole = useMemo<LoggedAction[]>(() => match.actions.map((action, index) => ({ index, seat: 0, action })), [match]);
-  // A controller builds its game from the log it mounts with, without a flight: so the table mounts on an empty log,
-  // and the match arrives just after, to be played out move by move.
-  const [arrived, setArrived] = useState(false);
-  // A match joined partway (`from`) mounts with what is already played, shown at once, and plays on from there.
-  const joined = useMemo(() => whole.slice(0, match.from ?? 0), [whole, match]);
-  const log = arrived ? whole : joined;
-  const overRef = useRef(onOver);
-  overRef.current = onOver;
-  const done = useRef(false);
-  const room = useMemo<RoomController | null>(
-    () =>
-      played
-        ? {
-            room: view,
-            log,
-            logGame: played.number,
-            logReady: true,
-            moved: null,
-            me: null,
-            error: null,
-            gone: false,
-            move: async (m) => {
-              if (m.type === 'over' && !done.current) {
-                done.current = true;
-                overRef.current();
-              }
-            },
-            append: async () => false,
-          }
-        : null,
-    [view, played, log],
-  );
-  const net = useMemo<RoomSeatContext | null>(
-    // Waiting under the table going, it is drawn undealt, its deck before its Dealer, for the cards going to fly to;
-    // shown, it deals (the owner, 2026-10-26).
-    () => (room && played ? { room, game: { ...played, seed: match.seed, dealer: match.dealer, dealt: start }, me: 0, leave: () => {}, local: true, assisted: false } : null),
-    [room, played, match, start],
-  );
-  // Its table is its own chunk: the match arrives only once the table is here to mount on the empty log.
-  const App = useGameApp(game);
-  const ready = net !== null && start && App !== null;
-  useEffect(() => {
-    if (ready) setArrived(true);
-  }, [ready]);
-  if (!net || !App) return null;
-  return <App net={net} />;
-}
-
-/**
- * The backdrop is scenery, so it must never take the splash down with it (CLAUDE.md rule 9): a match that fails is
- * dropped, quietly, and the next one starts.
- */
-class Quietly extends Component<{ onError(): void; children: ReactNode }, { failed: boolean }> {
-  state = { failed: false };
-  static getDerivedStateFromError() {
-    return { failed: true };
-  }
-  componentDidCatch(err: unknown) {
-    console.warn('tiny-deal: the match behind the splash failed, so the next one plays', err);
-    this.props.onError();
-  }
-  render() {
-    return this.state.failed ? null : this.props.children;
-  }
+  return view && played ? <MatchTable view={view} played={played} match={GAME_UI[game].backdrop!} me={0} start={start} onOver={onOver} /> : null;
 }

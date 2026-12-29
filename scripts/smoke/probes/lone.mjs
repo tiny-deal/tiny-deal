@@ -45,7 +45,7 @@ async function opened(browser) {
     window.__whimsyRoomsUrl = url;
     try {
       localStorage.setItem('whimsy-whist:prefs:v1', JSON.stringify({ confirmPlays: 'never', speed: 'fast' }));
-      localStorage.setItem('whimsy-whist:disclosed:v3', '1');
+      localStorage.setItem('whimsy-whist:disclosed:v4', '1');
     } catch {
       /* the checks below fail loudly */
     }

@@ -41,7 +41,7 @@ async function fresh(browser, view, seen = false) {
       window.__whimsyRoomsUrl = api;
       try {
         // The privacy notice is the privacy probe's; at a table it would only cover the table.
-        if (seen) localStorage.setItem('whimsy-whist:disclosed:v3', '1');
+        if (seen) localStorage.setItem('whimsy-whist:disclosed:v4', '1');
       } catch {
         /* no storage */
       }

@@ -89,7 +89,7 @@ const INVITED = ((): boolean => {
 })();
 
 /** Nobody's visit: a demo, a pretend friend, a frozen scene, the lab, a tester's browser (tester.ts), or a branch preview (which keeps no records either). */
-const notAVisit = (): boolean => DEMO || FRIEND !== null || STAGE !== null || pathIs('lab') || pathIs('strength') || isTester() || import.meta.env.VITE_RECORDS === 'off';
+const notAVisit = (): boolean => DEMO || FRIEND !== null || STAGE !== null || pathIs('lab') || pathIs('strength') || pathIs('usage') || isTester() || import.meta.env.VITE_RECORDS === 'off';
 
 const may = (): boolean => !notAVisit() && noticeSeen() && getPrivacy() !== 'private';
 /** Kept only once the server has it, so a visit offline or to a server that doesn't count yet is said again later. */

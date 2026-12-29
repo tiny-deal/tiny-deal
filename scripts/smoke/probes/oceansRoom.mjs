@@ -45,7 +45,7 @@ async function browserAt(browser, view, path) {
     window.__whimsyRoomsUrl = api;
     try {
       localStorage.setItem('whimsy-whist:prefs:v1', JSON.stringify({ confirmPlays: 'never', speed: 'fast' }));
-      localStorage.setItem('whimsy-whist:disclosed:v3', '1');
+      localStorage.setItem('whimsy-whist:disclosed:v4', '1');
     } catch {
       /* the probe would fail loudly below */
     }

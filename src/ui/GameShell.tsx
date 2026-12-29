@@ -88,6 +88,8 @@ export interface StripLines {
   target?: readonly string[];
   /** The hand being played, from 1. */
   hand?: number;
+  /** Said where the hand's number goes, instead of it: a set hand's *Try 3*. */
+  note?: string;
   /** On a wide screen, the log under the scoreboard (events/EventLog.tsx → SideLog). */
   side?: ReactNode;
   meta: ReactNode;
@@ -121,6 +123,7 @@ export function ShellFrame({
   net,
   record,
   cue,
+  door,
   children,
 }: {
   game: GameKey;
@@ -129,6 +132,8 @@ export function ShellFrame({
    * applies. Drawn only when the player has Teach me on; a band of its own on the felt, held while it is on.
    */
   cue?: CueShown | null;
+  /** What the game's door says and opens, when it isn't the game and its table's sheet: a set hand's name and goal. */
+  door?: { label: string; onOpen(): void };
   shell: ShellState;
   strip: StripLines;
   log: ReactNode;
@@ -172,7 +177,7 @@ export function ShellFrame({
   const clocks = useTurnClock(net);
   const news = useTableNews(view, net.room.me?.you ?? null);
 
-  const bar = <FeltBar game={gameLabel(game)} suit={doorSuit} onTable={() => setSheet('table')} open={sheet === 'table' ? 'title' : sheet === 'settings' ? 'gear' : null} onSettings={() => setSheet('settings')} onHome={table.leaves ? () => setSheet('table') : table.goHome} />;
+  const bar = <FeltBar game={door?.label ?? gameLabel(game)} suit={doorSuit} onTable={door?.onOpen ?? (() => setSheet('table'))} open={sheet === 'table' ? 'title' : sheet === 'settings' ? 'gear' : null} onSettings={() => setSheet('settings')} onHome={table.leaves ? () => setSheet('table') : table.goHome} />;
 
   // Who the AI is covering leads the second line, where the scoreboard's
   // detail goes, and so does a vote to end the game: both are information,
@@ -195,6 +200,8 @@ export function ShellFrame({
           {ending && <Seg strong>{ending}</Seg>}
           {away && <Seg strong>{away}</Seg>}
         </>
+      ) : strip.note ? (
+        <Seg>{strip.note}</Seg>
       ) : (
         // Unless the target already counts the hands (Oh Sh*t's *4/10*).
         strip.hand !== undefined && strip.hand > 0 && !strip.target?.some((t) => /\d\/\d/.test(t)) && <Seg>Hand {strip.hand}</Seg>
@@ -205,7 +212,9 @@ export function ShellFrame({
 
   // Watching (the owner, 2026-10-26): an AI's seat, its hand shown, and the tap that takes it; or your own, if you
   // were away, with the tap that takes it back.
-  const watchedName = net.watching ? (lapsed ? null : aiName(net.game, net.me)) : undefined;
+  // A match played back (MatchTable.tsx) is watched from a player's chair, and there is no seat to take.
+  const playedBack = backdrop && net.watching;
+  const watchedName = net.watching && !playedBack ? (lapsed ? null : aiName(net.game, net.me)) : undefined;
   const take =
     watchedName === undefined ? null : (
       <TakeSeat
@@ -214,7 +223,7 @@ export function ShellFrame({
         onTake={() => void net.room.move(watchedName === null ? { type: 'rejoin' } : { type: 'take', seat: net.me })}
       />
     );
-  const status = watchedName === undefined ? strip.status : watchedName === null ? `${covered}.` : `You’re watching ${watchedName}’s hand.`;
+  const status = playedBack ? `${view?.people.find((p) => p.id === net.game.seats[net.me])?.name ?? aiName(net.game, net.me)}’s hand` : watchedName === undefined ? strip.status : watchedName === null ? `${covered}.` : `You’re watching ${watchedName}’s hand.`;
 
   const overlay = take;
   const sheets = (
@@ -222,7 +231,7 @@ export function ShellFrame({
       <Sheet open={sheet === 'log'} title="Game log" onClose={close} docked={docked}>
         {log}
         {/* A room's seed would tell anyone every hand at the table: solo only. */}
-        {net.local && <LogFoot {...deal} />}
+        {net.local && !net.puzzle && <LogFoot {...deal} />}
       </Sheet>
       <Sheet open={sheet === 'settings'} title="Player Settings" onClose={close} docked={docked}>
         <Settings prefs={prefs} onPrefs={setPrefs} game={game} attachment={attachment} />

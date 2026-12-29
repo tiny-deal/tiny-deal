@@ -146,6 +146,44 @@ describe('writing a record', () => {
     expect((await store.get('game-0003'))!.actions).toHaveLength(full.length);
   });
 
+  it('carries a game on when the algorithm behind a stored move is named only later, and keeps one once named', async () => {
+    const bare = whistLog(7, 0);
+    const named = bare.map((a) => (a.seat === 1 ? { ...a, by: 'medium' } : a));
+    const last = named.findIndex((a, i) => i > 8 && a.seat === 1);
+    const write = (actions: unknown) => writeRecord(store, ids, T0, { id: 'game-late', game: 'german-whist', seed: 7, dealer: 0, actions, seats: seats() });
+    // A hand ended by an AI's card whose algorithm the browser had not heard yet.
+    await write([...named.slice(0, last), bare[last]]);
+    expect(await write(named)).toMatchObject({ index: named.length, complete: true });
+    expect((await store.get('game-late'))!.actions[last]).toMatchObject({ by: 'medium' });
+    await write(bare);
+    expect((await store.get('game-late'))!.actions[last]).toMatchObject({ by: 'medium' });
+  });
+
+  it('dates a game by the day in US Eastern time, in winter and in summer', async () => {
+    const dated = async (id: string, at: string) => {
+      await writeRecord(store, ids, Date.parse(at), { id, game: 'german-whist', seed: 7, dealer: 0, actions: whistLog(7, 0), seats: seats() });
+      const r = (await store.get(id))!;
+      expect(r.zone).toBe('America/New_York');
+      return r.date;
+    };
+    expect(await dated('game-day1', '2026-12-30T04:59:00Z')).toBe('2026-12-29');
+    expect(await dated('game-day2', '2026-12-30T05:00:00Z')).toBe('2026-12-30');
+    expect(await dated('game-day3', '2026-07-02T03:59:00Z')).toBe('2026-07-01');
+    expect(await dated('game-day4', '2026-07-02T04:00:00Z')).toBe('2026-07-02');
+  });
+
+  it('leaves an older record in UTC, as it was dated', async () => {
+    const log = whistLog(7, 0);
+    const write = (actions: unknown) => writeRecord(store, ids, T0, { id: 'game-old1', game: 'german-whist', seed: 7, dealer: 0, actions, seats: seats() });
+    await write(log.slice(0, 10));
+    const { zone: _zone, ...old } = (await store.get('game-old1'))!;
+    await store.put({ ...old, date: '2023-11-15' }, [], []);
+    await write(log);
+    const r = (await store.get('game-old1'))!;
+    expect(r).toMatchObject({ date: '2023-11-15', complete: true });
+    expect(r.zone).toBeUndefined();
+  });
+
   it('refuses a write that rewrites what is stored', async () => {
     const log = whistLog(7, 0, 10);
     await writeRecord(store, ids, T0, { id: 'game-0013', game: 'german-whist', seed: 7, dealer: 0, actions: log.slice(0, 6), seats: seats() });

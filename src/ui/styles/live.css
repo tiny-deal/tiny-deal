@@ -1,0 +1,138 @@
+/* SPDX-License-Identifier: AGPL-3.0-or-later */
+/* The live page (docs/lab-dashboard.md, Live): a table that plays games back, and a column beside it, read from across
+   a desk for hours. The players' colours are the usage dashboard's (usage.css). */
+.live {
+  --side: clamp(260px, 19vw, 360px);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) var(--side);
+  height: 100dvh;
+  overflow: hidden;
+  background: var(--bg);
+}
+.usage.live > * + * {
+  margin-top: 0;
+}
+.live__title {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.live__table {
+  position: relative;
+  min-width: 0;
+  isolation: isolate;
+}
+/* Its own two doors lead nowhere here. */
+.live__table .feltbar {
+  visibility: hidden;
+}
+.live__say {
+  position: absolute;
+  inset: 45% 0 auto;
+  margin: 0;
+  color: var(--text-dim);
+  font: var(--type-display);
+  text-align: center;
+}
+
+.live__side {
+  min-height: 0;
+  padding: 20px 12px;
+  overflow-y: auto;
+  scrollbar-width: none;
+  border-left: 1px solid #0c0b0a;
+  animation: live-drift 40min steps(1) infinite;
+}
+/* A few pixels, now and then, so that nothing burns into a screen left on. */
+@keyframes live-drift {
+  25% {
+    transform: translate(-4px, 5px);
+  }
+  50% {
+    transform: translate(-7px, 1px);
+  }
+  75% {
+    transform: translate(-3px, 8px);
+  }
+}
+.live__side > * + * {
+  margin-top: 24px;
+}
+.live__side :where(ul, ol, p, h2) {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.live__head {
+  padding: 0 10px 6px;
+  color: var(--text-dim);
+  font: var(--type-label);
+}
+.live__head--now {
+  color: var(--accent);
+}
+.live__lost {
+  padding: 0 10px;
+  color: var(--text-dim);
+}
+.lrow {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 1px 10px;
+  width: 100%;
+  padding: 8px 10px 8px 32px;
+  border: 0;
+  border-radius: var(--radius);
+  background: none;
+  color: var(--page-text);
+  font: var(--type-body);
+  text-align: left;
+}
+.lrow--play {
+  cursor: pointer;
+}
+.lrow--play:hover {
+  background: var(--panel);
+}
+.lrow[aria-current] {
+  background: var(--panel-2);
+}
+.lrow__dot {
+  position: absolute;
+  top: 13px;
+  left: 10px;
+}
+.lrow__game {
+  font-weight: 600;
+}
+.lrow__when,
+.lrow__who {
+  color: var(--text-dim);
+  font: var(--type-meta);
+}
+.lrow__when {
+  align-self: center;
+}
+.lrow__who {
+  grid-column: 1 / -1;
+}
+
+/* No room beside it: the table first, a screen of its own, and the column under it. */
+@media (max-width: 899px), (max-aspect-ratio: 5/4) {
+  .live {
+    display: block;
+    overflow-y: auto;
+  }
+  .live__table {
+    height: 88dvh;
+  }
+  .live__table .app {
+    height: 100%;
+  }
+  .live__side {
+    border-left: 0;
+  }
+}

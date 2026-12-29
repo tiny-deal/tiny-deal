@@ -83,6 +83,10 @@ export interface HeartsController {
   undealt: boolean;
   pass(cards: readonly Card[]): void;
   play(card: Card): void;
+  /** A set hand that is won or lost with cards still to play (daily/Daily.tsx). */
+  decided?: boolean;
+  /** Every hand lies face up (daily/Daily.tsx). */
+  open?: boolean;
   /** You deal: the first hand of a room game, or the next hand. Only when `toDeal` is you. */
   deal(): void;
   /** Set once the game is over: what a local table sends to the archive. */

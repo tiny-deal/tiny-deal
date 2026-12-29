@@ -65,6 +65,14 @@ export interface RoomSeatContext {
    * runs the AIs for a table nobody present is playing at (sync.ts, watcherRunner).
    */
   watching?: boolean;
+  /**
+   * A set hand (the daily moonshot: docs/daily.md). `worker` answers for its AIs, from the whole table and with no clock,
+   * so every device plays the same hand; their levels are nobody's to change, and nothing is recorded. `held`: the hand
+   * hasn't begun, or is decided, and no AI moves.
+   */
+  puzzle?: { readonly worker: () => Worker; readonly held: boolean };
+  /** A match played back (MatchTable.tsx): every move there is has been seen, and the table is still. */
+  onShown?(): void;
 }
 
 /** The people playing this game: those whose votes end it. An AI covers for one who has lapsed. */
@@ -198,6 +206,12 @@ export function useRoomLink<S, A>({ net, spec, rules, game, ready, over, apply, 
       });
     }
   }, [net, room, log, played, state, ready, over, local, spec, me, apply, jump, retry, beat]);
+
+  const shown = state.kind === 'settled' && ready && local.length > 0;
+  const onShown = net?.onShown;
+  useEffect(() => {
+    if (shown) onShown?.();
+  }, [shown, onShown]);
 
   // Tell the table this game is over, so it goes back to seating: who won,
   // and who dealt the last hand, so the winner can deal the next game first.

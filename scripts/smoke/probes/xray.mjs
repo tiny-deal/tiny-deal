@@ -29,7 +29,7 @@ export default {
     page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
     await page.addInitScript(() => {
       localStorage.setItem('whimsy-whist:prefs:v1', JSON.stringify({ confirmPlays: 'never', speed: 'fast' }));
-      localStorage.setItem('whimsy-whist:disclosed:v3', '1');
+      localStorage.setItem('whimsy-whist:disclosed:v4', '1');
     });
     await page.goto(`${BASE}/hearts?seed=4&xray`);
     await page.waitForSelector('.table');

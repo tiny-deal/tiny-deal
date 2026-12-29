@@ -1,0 +1,60 @@
+/* SPDX-License-Identifier: AGPL-3.0-or-later */
+/* tiny-deal · The daily moonshot (daily/Daily.tsx): its goal and what a try came to, on the game-over sheet's paper
+   (gameover.css), and its row at the top of Home. */
+
+/* Never broken at its hyphens. */
+.daily__date {
+  white-space: nowrap;
+}
+.daily__line {
+  margin: 0 0 8px;
+  font: var(--type-body);
+}
+.daily__line--goal {
+  font-weight: 650;
+}
+.daily__rules {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font: var(--type-body);
+}
+.daily__rules li {
+  padding: 7px 0;
+  border-top: 1px solid rgba(27, 27, 26, 0.16);
+}
+.daily__go {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+  padding-top: 14px;
+  border-top: 1px solid rgba(27, 27, 26, 0.16);
+}
+.felt .daily__go .btn:not(.btn--primary) {
+  background: transparent;
+  border-color: rgba(27, 27, 26, 0.4);
+  color: var(--card-black);
+  text-decoration: none;
+}
+
+/* Home's row: its door, over the search. */
+.splash__daily {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 56px;
+  margin-bottom: 16px;
+  padding: 8px 14px;
+  border: 1px solid color-mix(in srgb, var(--on-surface) 40%, transparent);
+  border-radius: 8px;
+  font: var(--type-title);
+  color: var(--page-strong);
+  text-decoration: none;
+}
+.splash__daily:hover,
+.splash__daily:focus-visible {
+  background: rgba(255, 255, 255, 0.06);
+}

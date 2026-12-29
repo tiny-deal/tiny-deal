@@ -8,6 +8,7 @@ dist/
 # Smoke-test screenshots
 scripts/smoke/out/
 dist-lambda/
+dist-live/
 rooms.zip
 
 # Agent worktrees: separate checkouts, never part of this repo.

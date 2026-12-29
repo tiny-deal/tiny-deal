@@ -381,7 +381,7 @@ export async function quickContext(browser, view, { api, times = 5, prefs = {} }
       window.setTimeout = (fn, ms, ...rest) => real(fn, (ms ?? 0) / times, ...rest);
       try {
         localStorage.setItem('whimsy-whist:prefs:v1', JSON.stringify({ confirmPlays: 'never', speed: 'fast', ...prefs }));
-        localStorage.setItem('whimsy-whist:disclosed:v3', '1');
+        localStorage.setItem('whimsy-whist:disclosed:v4', '1');
       } catch {
         /* no storage: the probe fails loudly at its first check */
       }

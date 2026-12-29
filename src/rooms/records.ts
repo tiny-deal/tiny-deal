@@ -66,9 +66,11 @@ export interface StoredRecord {
    *  (records.md rule 6), so one stopped or abandoned stays incomplete, with
    *  every hand that was finished. */
   readonly complete: boolean;
-  /** YYYY-MM-DD, UTC, and only that: rule 5 rules out exact times. Fixed at
-   *  the first write, not bumped by a retry. */
+  /** YYYY-MM-DD in `zone`, and only that: rule 5 rules out exact times. Fixed at the first write, not bumped by a
+   *  retry. */
   readonly date: string;
+  /** The time zone the date is in: the same for every player, so it says nothing of them. Absent on older records: UTC. */
+  readonly zone?: string;
   readonly appVersion: string;
   /**
    * Which site it was played on: the pre-release site, the released one, or a local build (the owner, 2026-10-24:
@@ -213,8 +215,11 @@ export function cleanChannel(value: unknown): Channel | undefined {
   return value === 'pre' || value === 'prod' || value === 'dev' ? value : undefined;
 }
 
-function utcDate(now: number): string {
-  return new Date(now).toISOString().slice(0, 10);
+/** The zone every record is dated in, whoever plays and wherever, so an evening's games are that evening's. */
+export const RECORD_ZONE = 'America/New_York';
+function recordDate(now: number): string {
+  const part = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: RECORD_ZONE, year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(now).map((p) => [p.type, p.value]));
+  return `${part.year}-${part.month}-${part.day}`;
 }
 
 /** JSON with object keys sorted, so two values equal by content compare equal
@@ -229,6 +234,13 @@ function canonical(value: unknown): string {
       : v,
   );
 }
+
+/**
+ * The moves alone, without which algorithm chose each. A browser can send a hand before its own log has said who
+ * chose the last card, and name it from then on: that is the same game. Comparing `by` too refused every later hand
+ * of most solo games until 2026-12-29.
+ */
+const moves = (actions: readonly RecordedAction[]) => actions.map(({ seat, action }) => ({ seat, action }));
 
 function distinctHashes(seats: readonly RecordSeat[]): string[] {
   const set = new Set<string>();
@@ -317,7 +329,7 @@ export async function storeRecord(store: RecordStore, now: number, input: StoreR
     if (existing.game !== game || existing.seed !== seed || existing.dealer !== dealer) {
       throw new RecordError(400, 'does not match the stored record');
     }
-    if (actions.length < existing.actions.length || canonical(existing.actions) !== canonical(actions.slice(0, existing.actions.length))) {
+    if (actions.length < existing.actions.length || canonical(moves(existing.actions)) !== canonical(moves(actions.slice(0, existing.actions.length)))) {
       throw new RecordError(400, 'does not match the stored record');
     }
     if (existing.complete && actions.length !== existing.actions.length) throw new RecordError(400, 'that game is already over');
@@ -336,11 +348,14 @@ export async function storeRecord(store: RecordStore, now: number, input: StoreR
     game,
     seed,
     dealer,
-    actions,
+    // An algorithm once named stays named.
+    actions: actions.map((a, i) => (a.by === undefined && existing?.actions[i]?.by !== undefined ? { ...a, by: existing.actions[i]!.by } : a)),
     seats,
     result: { score: outcome.score, winner: outcome.winner },
     complete: outcome.complete,
-    date: existing?.date ?? utcDate(now),
+    date: existing?.date ?? recordDate(now),
+    // An older record's date stays the UTC one it was.
+    ...(existing ? (existing.zone ? { zone: existing.zone } : {}) : { zone: RECORD_ZONE }),
     appVersion,
     // Fixed at the first write that says, like the date.
     ...((existing?.channel ?? channel) ? { channel: existing?.channel ?? channel } : {}),
@@ -471,7 +486,7 @@ function maybeLive(record: StoredRecord, now: number): boolean {
   if (record.complete) return false;
   const people = record.seats.filter((s) => s.kind === 'human').length;
   if (people < 2) return false;
-  return record.date > utcDate(now - LIVE_DAYS * 24 * 3600 * 1000);
+  return record.date > recordDate(now - LIVE_DAYS * 24 * 3600 * 1000);
 }
 
 function mineSeats(record: StoredRecord, hash: string): MineSeat[] {

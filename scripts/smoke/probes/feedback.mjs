@@ -22,7 +22,7 @@ export default {
     await page.addInitScript((url) => {
       window.__whimsyRoomsUrl = url;
       localStorage.setItem('whimsy-whist:prefs:v1', JSON.stringify({ confirmPlays: 'never', speed: 'fast' }));
-      localStorage.setItem('whimsy-whist:disclosed:v3', '1');
+      localStorage.setItem('whimsy-whist:disclosed:v4', '1');
     }, URL_);
     const errors = [];
     page.on('pageerror', (e) => errors.push(String(e)));

@@ -865,6 +865,16 @@ export async function moveRoom(store: RoomStore, ids: Ids, now: number, id: stri
 }
 
 /**
+ * The id a room's game is recorded under. The room code goes into the hash only, never into the record itself
+ * (records.md rule 5): a hash of it identifies the game without spelling it out, and scrubbed to alphanumeric because
+ * a hash may be base64.
+ */
+export function roomRecordId(room: Pick<StoredRoom, 'room' | 'createdAt'>, game: number, ids: Pick<Ids, 'hash'>): string {
+  const key = ids.hash(`${room.room}:${room.createdAt}:${game}`).replace(/[^A-Za-z0-9]/g, '');
+  return `room-${key.slice(0, ROOM_RECORD_ID_LENGTH)}`;
+}
+
+/**
  * Write a room game to the archive as far as it has gone (docs/records.md
  * rule 6): at each finished hand and at game over, the room records itself
  * from its own log rather than a client uploading it, always under the same
@@ -883,13 +893,8 @@ async function recordRoomGame(store: RoomStore, records: RecordStore, ids: Ids, 
     const person = room.people.find((p) => p.id === owner);
     return { kind: 'human', playerHash: person?.privacy === 'keep' ? (person.statsHash ?? null) : null };
   });
-  // The room code goes into the hash only, never into the record itself
-  // (records.md rule 5): a hash of it identifies the game without spelling
-  // it out, and scrubbed to alphanumeric because a hash may be base64.
-  const key = ids.hash(`${room.room}:${room.createdAt}:${game.number}`).replace(/[^A-Za-z0-9]/g, '');
-  const id = `room-${key.slice(0, ROOM_RECORD_ID_LENGTH)}`;
   await storeRecord(records, now, {
-    id,
+    id: roomRecordId(room, game.number, ids),
     game: game.game,
     seed: game.seed,
     dealer: game.dealer,

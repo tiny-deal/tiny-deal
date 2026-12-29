@@ -43,7 +43,7 @@ export default {
       window.__whimsyRoomsUrl = 'http://rooms.invalid';
       localStorage.setItem('whimsy-whist:prefs:v1', JSON.stringify({ confirmPlays: 'never', speed: 'fast' }));
       localStorage.setItem('whimsy-whist:cast:v1', JSON.stringify(cast));
-      localStorage.setItem('whimsy-whist:disclosed:v3', '1');
+      localStorage.setItem('whimsy-whist:disclosed:v4', '1');
     }, CAST);
     await page.goto(`${BASE}/hearts?seed=7`);
     await page.waitForSelector('.table, .seating__ready');

@@ -107,6 +107,8 @@ export interface TrickCore<State, Action, Ev, Trick, Anim extends string> {
 }
 
 const YOU = 0;
+/** How long a set hand waits for an AI, its worker's first download included, before a stand-in plays for it. */
+const PUZZLE_GRACE = 25_000;
 
 export function useTrickController<State extends TrickState<Trick>, Action extends { type: string }, Ev, Trick, View, Anim extends string = never>(
   rules: TrickRules<State, Action, Ev, Trick, View, Anim>,
@@ -131,7 +133,7 @@ export function useTrickController<State extends TrickState<Trick>, Action exten
   const gameRef = useRef(game);
   gameRef.current = game;
 
-  const ask = useAiWorker<WorkerRequest<View, Algorithm>, WorkerResponse<Action>, Action>(rules.newWorker);
+  const ask = useAiWorker<WorkerRequest<View, Algorithm>, WorkerResponse<Action>, Action>(net.puzzle?.worker ?? rules.newWorker);
 
   /** Start the deal animation for a fresh hand and hold the AI until it lands. */
   const startDeal = useCallback(
@@ -257,10 +259,13 @@ export function useTrickController<State extends TrickState<Trick>, Action exten
   useEffect(() => {
     if (round) return;
     const aiTurn = link.runs(game.turn) && !link.behind && dealShown && rules.acting(game);
-    if (!aiTurn || anim !== null) return;
+    if (!aiTurn || anim !== null || net.puzzle?.held) return;
     const { view, tuned } = askSeat(game, game.turn);
     return ask({
-      request: (id) => ({ id, view, difficulty: tuned.level, knobs: tuned.knobs, seed: pseudoSeed(game.seed, game.actions.length, game.handIndex) }),
+      // A set hand's own worker answers from the whole table (`state`), and a slow phone waits for it rather than
+      // getting another answer.
+      request: (id) => ({ id, view, difficulty: tuned.level, knobs: tuned.knobs, seed: pseudoSeed(game.seed, game.actions.length, game.handIndex), ...(net.puzzle ? { state: game } : {}) }),
+      grace: net.puzzle ? PUZZLE_GRACE : undefined,
       delay: rules.aiDelay(game, timing),
       fallback: (id) => rules.easy(view, mulberry32(id)),
       onStart: () => setThinking(true),
@@ -271,7 +276,7 @@ export function useTrickController<State extends TrickState<Trick>, Action exten
         apply(action);
       },
     });
-  }, [rules, round, game, askSeat, anim, apply, timing, ask, link, dealShown]);
+  }, [rules, round, game, askSeat, anim, apply, timing, ask, link, dealShown, net.puzzle]);
 
   const owing = useRound(net, rules.key, game, dealShown && settled, timing.aiBid);
 

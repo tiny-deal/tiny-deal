@@ -17,6 +17,10 @@ export function PrivacyPage() {
         ads, and the site keeps no access logs.
       </p>
       <p>
+        We can see games as they are played, unless you choose Private, and game recordings are used for app development
+        and usage research.
+      </p>
+      <p>
         <b>Counting visits.</b> This is a free game made for fun, and we like to know if people are finding it and coming
         back. So your browser keeps a small note: the week you first came, the last day you came, how many days you’ve
         been, and if you played that day. It works like a cookie, but it has no ID in it, and it clears itself after 13

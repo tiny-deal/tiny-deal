@@ -18,6 +18,7 @@ import type { CSSProperties } from 'react';
 import { displaySorted, suitOf, type Card } from '../../engine/cards';
 import { JACK_OF_DIAMONDS, passTarget, QUEEN_OF_SPADES, type Seat } from '../../engine/hearts';
 import { PhaseLabel, Tallies, Tally, TrickPile, TrumpChip } from '../kit/Kit';
+import { OpenHand } from '../kit/OpenHand';
 import { FourSeatTable } from '../kit/TableShell';
 import { CROSS_POSITION as POSITION, TrickCross } from '../kit/TrickCross';
 import { cardsPlayed, trickView, wonTricks } from '../kit/trickView';
@@ -45,7 +46,7 @@ export function HeartsTable({ c, confirm, picked, onPick }: Props) {
   const passing = c.choosing;
   // Before the Dealer deals, nothing dealt is on the table.
   const hand = displaySorted(undealt ? [] : game.hands[YOU], null);
-  const t = useTrickTable({ c, confirm, names: SEAT_NAME, hand, mayPremove: !c.passing, choosing: c.choosing, owing: c.owing });
+  const t = useTrickTable({ c, confirm, names: SEAT_NAME, hand, mayPremove: !c.passing, choosing: c.choosing, owing: c.owing, decided: c.decided });
   const { motion, timing, hidden, gathered } = t;
   const { hide, show, rect, lieIn, takeFrom, currentHand } = t.table;
   const pack = useWholePack(t, c, 52);
@@ -164,8 +165,15 @@ export function HeartsTable({ c, confirm, picked, onPick }: Props) {
     </div>
   );
 
+  /** A hand face up; the card it has in this trick keeps its empty place until the trick is gathered. */
+  const openHand = (seat: Seat) => {
+    const out = [...game.trick, ...(shownTrick?.plays ?? [])].filter((p) => p.seat === seat).map((p) => p.card);
+    return <OpenHand anchor={`seat-${seat}`} at={POSITION[seat] as 'left' | 'top' | 'right'} cards={displaySorted([...new Set([...game.hands[seat], ...out])], null)} out={out} label={`${SEAT_NAME[seat]}’s hand`} />;
+  };
+
   /** The hand across, fanned at the top; a side seat's, held sideways at the edge. */
-  const otherHand = (seat: Seat) => (seat === 2 ? t.backFan(seat, 'across', 3) : t.backFan(seat, { side: POSITION[seat] as 'left' | 'right' }, 2));
+  const otherHand = (seat: Seat) =>
+    c.open ? openHand(seat) : (seat === 2 ? t.backFan(seat, 'across', 3) : t.backFan(seat, { side: POSITION[seat] as 'left' | 'right' }, 2));
 
   const seatClass = (seat: Seat) => `hseat hseat--${POSITION[seat]} ${t.waitingOn(seat) ? 'hseat--active' : ''}`;
 
@@ -181,7 +189,7 @@ export function HeartsTable({ c, confirm, picked, onPick }: Props) {
   return (
     <FourSeatTable
       root={t.root}
-      className="htable"
+      className={c.open ? 'htable htable--open' : 'htable'}
       label="Hearts table"
       top={{
         className: seatClass(2),

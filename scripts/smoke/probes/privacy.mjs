@@ -179,7 +179,7 @@ export default {
 
     // --- Default: one anonymous record for a finished solo game, sent once.
     {
-      const { page, requests, visits } = await openWith(browser, 'phone', { [WHIST_KEY]: finished, 'whimsy-whist:disclosed:v2': '1', 'whimsy-whist:disclosed:v3': '1' });
+      const { page, requests, visits } = await openWith(browser, 'phone', { [WHIST_KEY]: finished, 'whimsy-whist:disclosed:v3': '1', 'whimsy-whist:disclosed:v4': '1' });
       await letItFinish(page, requests);
       check('a finished game sends exactly one record', requests.length === 1, requests.length);
       const first = requests[0];
@@ -208,7 +208,7 @@ export default {
     {
       const { page, requests } = await openWith(browser, 'phone', {
         [WHIST_KEY]: finished,
-        'whimsy-whist:disclosed:v3': '1',
+        'whimsy-whist:disclosed:v4': '1',
         'whimsy-whist:privacy:v1': 'keep',
         'whimsy-whist:stats-id:v1': 'test-stats-id',
       });
@@ -225,7 +225,7 @@ export default {
     {
       const { page, requests, visits } = await openWith(browser, 'phone', {
         [WHIST_KEY]: finished,
-        'whimsy-whist:disclosed:v3': '1',
+        'whimsy-whist:disclosed:v4': '1',
         'whimsy-whist:privacy:v1': 'private',
       });
       await letItFinish(page, requests, 40);

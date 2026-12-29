@@ -214,7 +214,7 @@ export default {
       const page = await ctx.newPage();
       const errors = [];
       page.on('pageerror', (e) => errors.push(String(e)));
-      await page.addInitScript(() => location.protocol !== 'about:' && localStorage.setItem('whimsy-whist:disclosed:v3', '1'));
+      await page.addInitScript(() => location.protocol !== 'about:' && localStorage.setItem('whimsy-whist:disclosed:v4', '1'));
       for (const [seats, seed, from, what] of [[6, 14, 34, 'full'], [6, 14, 48, 'dogs'], [5, 15, 41, 'dogs']]) {
         await page.goto('about:blank');
         await page.goto(`${BASE}/knockout-whist?rules=seats:${seats},dog:card&seed=${seed}&from=${from}`);

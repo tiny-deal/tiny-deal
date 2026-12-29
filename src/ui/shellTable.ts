@@ -71,7 +71,7 @@ export function useTableParts(game: GameKey, net: RoomSeatContext, lab: boolean)
       const level = net.game.levels?.[seat] ?? DEFAULT_LEVEL;
       // A lab engine plays it (src/ai/lab.ts): which one stays unsaid until the game is over.
       if (lab) return { level, label: 'Lab' };
-      return { level, onPick: lapsed || net.watching ? undefined : (level) => void net.room.move({ type: 'level', seat, level }) };
+      return { level, onPick: lapsed || net.watching || net.puzzle ? undefined : (level) => void net.room.move({ type: 'level', seat, level }) };
     },
     [net, view, lapsed, lab],
   );

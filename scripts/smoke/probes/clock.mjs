@@ -11,7 +11,7 @@ async function table(browser, path, view = 'phone', look = {}) {
   const page = await ctx.newPage();
   await page.addInitScript((l) => {
     localStorage.setItem('whimsy-whist:prefs:v1', JSON.stringify({ confirmPlays: 'never', speed: 'fast', look: l }));
-    localStorage.setItem('whimsy-whist:disclosed:v3', '1');
+    localStorage.setItem('whimsy-whist:disclosed:v4', '1');
     localStorage.setItem('whimsy-whist:name', 'Remy');
   }, look);
   page.errors = [];

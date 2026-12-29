@@ -29,6 +29,7 @@ running and re-run the suite quickly.
 | `canvas`     | The fixed canvas: no region on the table ever moves |
 | `choices`    | Every surface, back, ink, face and colouring is drawn as asked, and your sheet changes the look live |
 | `clutter` | Oh Sh*t at its most crowded, on a Pixel 7 and a small phone |
+| `daily` | The daily moonshot: Home's row, the goal, every hand face up and readable, a lost try and trying again, the same answers to the same cards, a reload mid-try, and the known winning line winning in the browser |
 | `deal`       | A deal deals before it turns; no card appears before its flight |
 | `dealer` | The Dealer deals, and the deal rotates |
 | `demo` | The demo: every game played by itself past its first hand, solo and with Sam; the round of games from Home; one game again and again; pause, skip and stop; your own saves untouched and nothing sent |
@@ -66,6 +67,7 @@ running and re-run the suite quickly.
 | `origins`    | Every game (games.mjs), watched: every anchor holds its place, no card shows before its flight lands, no console error; every deal leaves the pack where it is drawn; every hand's end lands on the pack; flights pass under the HUD |
 | `passes`     | Euchre's "Pass" chips stay for the round of bidding, clear with it, and nothing lies on them |
 | `gameover` | The game-over sheet on the arc of seats (Oh Sh*t's with four, five and six rows, Knockout Whist's with six) is whole at thirteen screen sizes, on felt and on wood, with a one-line and a two-line headline |
+| `soloRecord` | A solo game's hands reach the records one after another, every write accepted (Euchre, Hearts, Ninety-Nine, Oh Sh*t) |
 | `pastFirstHand` | Every game: watched by itself, and with two browsers in a room, it gets past its first hand; every button and card offered on the way can be tapped; then the game-over sheet is whole, in reach, and leads back to seating |
 | `phase` | The phase label says what the table is doing, in every game that has one |
 | `picker`     | The AI picker: an AI seat cycles its level on a tap, the game plays and names it so, and a reload keeps it |
@@ -87,6 +89,8 @@ running and re-run the suite quickly.
 | `update` | The gear's About, and a newer build's dot and Refresh (needs `npm run smoke`'s stamped build) |
 | `watch` | Watching the AIs play at your own table |
 | `strength` | The strength dashboard, on made-up numbers, at desktop and phone widths |
+| `usage` | The usage dashboard, on made-up numbers, at desktop and phone widths |
+| `live` | The live page: games played back in turn, a click that picks one, and coming back after a lost connection |
 | `whole` | Every game, through its reference match, on three screens and every surface, and with the longest names: no name, chip, label, button or score is cut off or covered, no name or label crosses a card, every button that is on and every playable card has room for a finger |
 | `whisthard` | German Whist's Hard plays a whole deal on the beat |
 | `whistwide` | German Whist's table on a screen wider than tall |

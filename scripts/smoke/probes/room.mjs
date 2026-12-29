@@ -59,7 +59,7 @@ async function browserAt(browser, view, path) {
       localStorage.setItem('whimsy-whist:prefs:v1', JSON.stringify({ confirmPlays: 'never', speed: 'fast' }));
       // The disclosure notice is a separate concern (see the privacy probe);
       // here it would just cover the table and break every click below.
-      localStorage.setItem('whimsy-whist:disclosed:v3', '1');
+      localStorage.setItem('whimsy-whist:disclosed:v4', '1');
     } catch {
       /* the probe would fail loudly below */
     }

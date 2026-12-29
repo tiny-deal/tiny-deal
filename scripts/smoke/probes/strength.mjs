@@ -63,9 +63,9 @@ export default {
     for (const [label, viewport] of [['desktop', { width: 1280, height: 900 }], ['phone', { width: 360, height: 780 }]]) {
       const page = await open(browser, viewport);
       try {
-        const drawn = await until(page, async () => (await read(page)).rows === 21);
+        const drawn = await until(page, async () => (await read(page)).rows === 20);
         const s = await read(page);
-        check(`${label}: every level, engine and player has its row`, drawn, s.rows);
+        check(`${label}: every level, engine and player has its row, and you once you have a number`, drawn, s.rows);
         check(`${label}: a level not live yet is a ring, one not measured has no dot`, s.rings === 4 && /–\s*$/m.test(s.text), s.rings);
         check(`${label}: a range past the scale says so`, s.past >= 1, s.past);
         check(`${label}: every dot is on its own row's scale, wide enough to read`, s.astray === 0 && s.narrowest > 100, { astray: s.astray, narrowest: s.narrowest });

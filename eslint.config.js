@@ -11,7 +11,7 @@ import tseslint from 'typescript-eslint';
  * the recommended baseline, kept quiet so a real finding stands out.
  */
 export default tseslint.config(
-  { ignores: ['dist/', 'dist-lambda/', 'node_modules/', 'scripts/smoke/out/', '.claude/'] },
+  { ignores: ['dist/', 'dist-lambda/', 'dist-live/', 'node_modules/', 'scripts/smoke/out/', '.claude/'] },
   js.configs.recommended,
   ...tseslint.configs.recommended,
   {

@@ -38,7 +38,7 @@ async function away(browser, check, { path, enough, name }) {
   page.on('pageerror', (e) => errors.push(String(e)));
   await page.addInitScript(() => {
     localStorage.setItem('whimsy-whist:prefs:v1', JSON.stringify({ confirmPlays: 'never', speed: 'normal' }));
-    localStorage.setItem('whimsy-whist:disclosed:v3', '1');
+    localStorage.setItem('whimsy-whist:disclosed:v4', '1');
   });
   await page.goto(BASE + path);
   const demo = /demo/.test(path);

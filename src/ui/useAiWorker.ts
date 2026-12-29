@@ -18,7 +18,7 @@
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
 
-/** How long a worker may take before the table stops waiting on it. */
+/** How long a worker may take before the table stops waiting on it, unless the asker says otherwise. */
 const WORKER_GRACE = 4000;
 
 export interface AskOptions<Req, Action> {
@@ -26,6 +26,8 @@ export interface AskOptions<Req, Action> {
   request(id: number): Req;
   /** Milliseconds the seat should appear to think for, at least. */
   delay: number;
+  /** How long to wait for the worker before `fallback` answers. */
+  grace?: number;
   /** What to play if the worker never answers. Should be cheap and always legal. */
   fallback(id: number): Action;
   /**
@@ -98,7 +100,7 @@ export function useAiWorker<
         settle(opts.fallback(id), true);
         worker.terminate();
         setWorker(makeRef.current);
-      }, WORKER_GRACE);
+      }, opts.grace ?? WORKER_GRACE);
 
       // The beat is the time the AI may think (src/ai/onBeat.ts): it is shown thinking for that long anyway.
       worker.postMessage({ ...opts.request(id), budgetMs: opts.delay });

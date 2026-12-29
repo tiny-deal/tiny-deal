@@ -71,7 +71,7 @@ function useCounting(phase: string, led: boolean, beat: number): boolean {
   return inPlay && (heard || led || played);
 }
 
-export function useTrickTable<Ev extends { kind: string }>({ c, confirm, names, hand, mayPremove = true, choosing = false, owing = null, onNewHand }: {
+export function useTrickTable<Ev extends { kind: string }>({ c, confirm, names, hand, mayPremove = true, choosing = false, owing = null, decided = false, onNewHand }: {
   c: TrickTableController<Ev>;
   confirm: boolean;
   /** What each seat is called; a room writes its players' names in. */
@@ -80,6 +80,8 @@ export function useTrickTable<Ev extends { kind: string }>({ c, confirm, names, 
   hand: readonly Card[];
   /** Whether a tap off your turn may queue a premove, beyond play being under way. */
   mayPremove?: boolean;
+  /** The hand is over before its cards are (the daily moonshot): a lifted card or a waiting premove drops. */
+  decided?: boolean;
   /** In a round everyone answers at once (Hearts' pass, Ninety-Nine's bids): you may answer now, whoever the engine is at. */
   choosing?: boolean;
   /** In such a round, whether each seat has yet to answer (round.ts). Null in every other, where the table waits on the seat to move. */
@@ -128,7 +130,7 @@ export function useTrickTable<Ev extends { kind: string }>({ c, confirm, names, 
     hidden,
     playing,
     confirm,
-    resetKey: `${game.seed}:${game.handIndex}`,
+    resetKey: `${game.seed}:${game.handIndex}${decided ? ':decided' : ''}`,
     delay: timing.play + timing.settle,
     remember,
     elementFor,

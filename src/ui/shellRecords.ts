@@ -17,13 +17,15 @@ export function useSoloRecord(game: GameKey, net: RoomSeatContext, record: Recor
   // at the end (docs/records.md rule 6). Never for a real room: it records
   // itself, on the server.
   // A finished hand, at any table: somebody played today (visits.ts). There is a record only between hands.
-  const handDone = record !== undefined && !backdrop && !net.watching;
+  const handDone = record !== undefined && !backdrop && !net.watching && !net.puzzle;
   useEffect(() => {
     if (handDone) countPlayed();
   }, [handDone]);
   const sentRef = useRef<string | null>(null);
   useEffect(() => {
-    if (!net.local || !record || backdrop || net.watching) return;
+    if (!net.local || !record || backdrop || net.watching || net.puzzle) return;
+    // The log names the last card's algorithm a moment after the table shows it: wait for that, and send once.
+    if (net.room.logGame === net.game.number && net.room.log.length < record.actions.length) return;
     // Nothing here may throw into the game (rule 9): submitSolo catches its own failures, and this catches the rest.
     try {
       const key = JSON.stringify(record);
@@ -40,7 +42,7 @@ export function useSoloRecord(game: GameKey, net: RoomSeatContext, record: Recor
     } catch (error) {
       console.warn('Could not build this game for the archive', error);
     }
-  }, [net.local, net.watching, net.assisted, net.room.log, net.room.logGame, net.game.number, record, game, backdrop]);
+  }, [net.local, net.watching, net.puzzle, net.assisted, net.room.log, net.room.logGame, net.game.number, record, game, backdrop]);
 
 }
 

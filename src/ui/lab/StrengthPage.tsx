@@ -41,7 +41,7 @@ function ranking(g: StrengthGame): Row[] {
     ...g.levels.map((r): Row => ({ kind: 'level', label: r.label, tag: !g.offered || r.where === 'both' ? undefined : r.where === 'pre' ? 'pre-release' : 'live', elo: r.elo, range: r.range, ring: r.where === 'pre' })),
     ...g.outside.map((r): Row => ({ kind: 'outside', label: r.label, elo: r.elo, range: r.range })),
     ...(g.everyone ? [{ kind: 'everyone', label: 'Everyone', tag: `${g.people.hands} hands`, ...g.everyone } satisfies Row] : []),
-    ...(g.you ? [{ kind: 'you', label: 'You', tag: `${g.you.hands} hand${g.you.hands === 1 ? '' : 's'}`, elo: g.you.elo, range: g.you.range } satisfies Row] : []),
+    ...(g.you?.elo ? [{ kind: 'you', label: 'You', tag: `${g.you.hands} hand${g.you.hands === 1 ? '' : 's'}`, elo: g.you.elo, range: g.you.range } satisfies Row] : []),
     ...g.players.map((p): Row => ({ kind: 'player', label: g.players.length === 1 ? 'Player' : `${GROUP[p.group]} ${(seen[p.group] = (seen[p.group] ?? 0) + 1)}`, tag: `${p.hands.replace(' to ', '–')} hands`, elo: p.elo, range: p.range })),
   ];
   return rows.sort((a, b) => (b.elo ?? -Infinity) - (a.elo ?? -Infinity) || 0);

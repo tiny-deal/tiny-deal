@@ -25,11 +25,14 @@
 @import './seating.css';
 @import './splash.css';
 @import './gameHome.css';
+@import './daily.css';
 @import './notes.css';
 @import './log.css';
 @import './analysis.css';
 @import './lab.css';
 @import './strength.css';
+@import './usage.css';
+@import './live.css';
 @import './tester.css';
 @import './friend.css';
 @import './demo.css';

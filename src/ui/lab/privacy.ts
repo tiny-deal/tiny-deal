@@ -341,6 +341,48 @@ export function strengthProblems(strength: unknown, options: PrivacyOptions = {}
   return problems;
 }
 
+/**
+ * The usage dashboard (docs/lab-dashboard.md, Usage; ADR 0019): a row a game, behind the pre-release site's lock and
+ * never in the repository or the public copy. A player who keeps stats is a number, counted from the first; nobody
+ * else is told apart. No record id, seed or move, and a date, never a time.
+ */
+export const USAGE_SHAPE: Shape = {
+  at: 'string',
+  counted: 'string',
+  months: [{ month: 'string', people: 'number', least: 'boolean' }],
+  games: [
+    { date: 'string', zone: 'string', game: 'string', site: 'string', seats: ['scalar'], score: ['number'], winner: 'number', hands: 'number', done: 'boolean', assisted: 'boolean', rules: ['string'] },
+  ],
+};
+
+/** Everything wrong with the usage dashboard's numbers; empty when they may go up. */
+export function usageProblems(usage: unknown, options: PrivacyOptions = {}): string[] {
+  const problems = shapeProblems(usage, USAGE_SHAPE, options);
+  const games = (usage as { games?: { date: string }[] } | null)?.games ?? [];
+  games.forEach((g, i) => {
+    if (!/^\d{4}-\d\d-\d\d$/.test(g.date)) problems.push(`games[${i}].date: more than a date`);
+  });
+  return problems;
+}
+
+/**
+ * The live page (docs/lab-dashboard.md, Live; ADR 0020): a usage row for each game of the last day, with when it was
+ * last heard from, to the minute, and the tables open now by their game and how many are at them. No record id, room
+ * code or name. A game's moves are answered apart, by its key, once it has finished or been left (src/live/feed.ts).
+ */
+export const LIVE_SHAPE: Shape = {
+  at: 'string',
+  games: [{ ...(USAGE_SHAPE as { games: readonly [{ readonly [key: string]: Shape }] }).games[0], key: 'string', first: 'string', last: 'string', now: 'boolean', moves: 'number', ready: 'boolean' }],
+  tables: [{ game: 'string', phase: 'string', people: 'number', seats: 'number' }],
+};
+
+/** Everything wrong with a live feed; the feed is not answered unless this is empty. */
+export function liveProblems(feed: unknown): string[] {
+  const problems = shapeProblems(feed, LIVE_SHAPE, {});
+  for (const g of (feed as { games?: { first: string | null; last: string | null }[] } | null)?.games ?? []) for (const t of [g.first, g.last]) if (t !== null && !/T\d\d:\d\d:00\.000Z$/.test(t)) problems.push('games: more than a minute');
+  return problems;
+}
+
 /** Everything wrong with a report for the Results tab, or its list (`list`), for publishing; empty when it may go out. */
 export function reportProblems(report: unknown, options: PrivacyOptions = {}, list = false): string[] {
   return shapeProblems(report, list ? REPORTS_SHAPE : REPORT_SHAPE, options);
