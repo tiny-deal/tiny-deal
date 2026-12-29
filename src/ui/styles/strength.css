@@ -1,0 +1,123 @@
+/* SPDX-License-Identifier: AGPL-3.0-or-later */
+/* The strength dashboard (docs/lab-dashboard.md, Strength): one scale, a row a player. The colours are the lab's
+   categorical slots 1 to 3, checked for the panel's dark surface. */
+.strength__games {
+  margin-top: 12px;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 29rem), 1fr));
+  gap: 12px;
+  align-items: start;
+}
+.spanel {
+  --name-w: 8.5rem;
+  --elo-w: 5.5rem;
+}
+.spanel__chart {
+  position: relative;
+  margin-top: 6px;
+}
+.spanel__grid {
+  position: absolute;
+  inset: 0 var(--elo-w) 0 var(--name-w);
+}
+.spanel__anchor {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  background: rgba(255, 255, 255, 0.28);
+}
+.spanel__rows {
+  position: relative;
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+}
+.spanel__names {
+  width: var(--name-w);
+}
+.spanel__elos {
+  width: var(--elo-w);
+}
+@media (max-width: 480px) {
+  .spanel {
+    --name-w: 8.25rem;
+    --elo-w: 4.25rem;
+  }
+}
+.srow--level { --mark: #3987e5; }
+.srow--everyone,
+.srow--player { --mark: #d95926; }
+/* You: the text's own white, and a larger dot, so no fourth hue. */
+.srow--you { --mark: var(--text); }
+.srow--outside { --mark: #199e70; }
+.srow th,
+.srow td {
+  padding: 5px 0;
+  vertical-align: middle;
+  font: var(--type-meta);
+}
+.srow__name {
+  white-space: nowrap;
+  padding-right: 10px !important;
+  text-align: left;
+}
+.srow__range-text {
+  display: block;
+  color: var(--text-dim);
+  font-size: 0.6875rem;
+}
+.srow__tag {
+  margin-left: 6px;
+  color: var(--text-dim);
+  font-size: 0.6875rem;
+  white-space: nowrap;
+}
+.srow__elo {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.srow__track {
+  position: relative;
+  display: block;
+  height: 14px;
+}
+.srow__range {
+  position: absolute;
+  top: 5px;
+  height: 4px;
+  min-width: 2px;
+  border-radius: 2px;
+  background: var(--mark);
+  opacity: 0.5;
+}
+.srow__dot {
+  position: absolute;
+  top: 2px;
+  box-sizing: border-box;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--mark);
+  box-shadow: 0 0 0 2px var(--panel);
+  transform: translateX(-50%);
+}
+.srow__dot--ring {
+  border: 2px solid var(--mark);
+  background: var(--panel);
+}
+.srow__past {
+  position: absolute;
+  top: 0;
+  color: var(--mark);
+  line-height: 13px;
+}
+.srow__past--lo { left: -7px; }
+.srow__past--hi { right: -7px; }
+.strength .visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}

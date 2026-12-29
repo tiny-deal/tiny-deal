@@ -295,6 +295,52 @@ function shapeProblems(value: unknown, root: Shape, options: PrivacyOptions): st
   return problems;
 }
 
+/** Fewest finished hands before a player, or a game's players together, are placed on the strength scale. */
+export const PLAYER_FLOOR = 20;
+/** How many hands a player's row says are behind it: never the count, which could be matched to a person. */
+export const HANDS_BANDS = ['20 to 49', '50 to 99', '100 to 199', '200 or more'] as const;
+export const handsBand = (n: number): string => HANDS_BANDS[n >= 200 ? 3 : n >= 100 ? 2 : n >= 50 ? 1 : 0];
+
+const STRENGTH_ROW: Shape = { kind: 'string', label: 'string', where: 'string', elo: 'number', range: ['number'], deals: 'number', on: 'string' };
+/**
+ * The strength dashboard (docs/lab-dashboard.md, Strength), the one page with a row for a single player: behind the
+ * pre-release site's lock, never in the public copy. A player's row is an Elo, its range and a band of hands. It has
+ * no letter, so nothing says that two games' rows are one player.
+ */
+export const STRENGTH_SHAPE: Shape = {
+  at: 'string',
+  live: { commit: 'string', on: 'string' },
+  pre: 'string',
+  games: [
+    {
+      game: 'string',
+      label: 'string',
+      offered: 'boolean',
+      levels: [STRENGTH_ROW],
+      outside: [STRENGTH_ROW],
+      everyone: { elo: 'number', range: ['number'] },
+      /** The owner, by the devices they named themselves (src/ui/tester.ts). */
+      you: { elo: 'number', range: ['number'], hands: 'number' },
+      people: { hands: 'number', regular: 'number', keepers: 'number', enough: 'number' },
+      players: [{ group: 'string', elo: 'number', range: ['number'], hands: 'string' }],
+    },
+  ],
+};
+
+/** Everything wrong with the strength dashboard's numbers; empty when they may go up. */
+export function strengthProblems(strength: unknown, options: PrivacyOptions = {}): string[] {
+  const problems = shapeProblems(strength, STRENGTH_SHAPE, options);
+  const games = (strength as { games?: { everyone: unknown; people: { hands: number }; players: { hands: string }[] }[] } | null)?.games ?? [];
+  games.forEach((g, i) => {
+    if (g.everyone && g.people.hands < PLAYER_FLOOR) problems.push(`games[${i}].everyone: ${g.people.hands} hands, under the floor of ${PLAYER_FLOOR}`);
+    if (g.players.length > 9) problems.push(`games[${i}].players: more than nine`);
+    g.players.forEach((p, k) => {
+      if (!(HANDS_BANDS as readonly string[]).includes(p.hands)) problems.push(`games[${i}].players[${k}].hands: not a band`);
+    });
+  });
+  return problems;
+}
+
 /** Everything wrong with a report for the Results tab, or its list (`list`), for publishing; empty when it may go out. */
 export function reportProblems(report: unknown, options: PrivacyOptions = {}, list = false): string[] {
   return shapeProblems(report, list ? REPORTS_SHAPE : REPORT_SHAPE, options);

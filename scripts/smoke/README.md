@@ -86,6 +86,7 @@ running and re-run the suite quickly.
 | `trump` | The trump chip only repeats what the table already shows |
 | `update` | The gear's About, and a newer build's dot and Refresh (needs `npm run smoke`'s stamped build) |
 | `watch` | Watching the AIs play at your own table |
+| `strength` | The strength dashboard, on made-up numbers, at desktop and phone widths |
 | `whole` | Every game, through its reference match, on three screens and every surface, and with the longest names: no name, chip, label, button or score is cut off or covered, no name or label crosses a card, every button that is on and every playable card has room for a finger |
 | `whisthard` | German Whist's Hard plays a whole deal on the beat |
 | `whistwide` | German Whist's table on a screen wider than tall |

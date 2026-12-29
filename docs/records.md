@@ -238,7 +238,8 @@ what is disclosed ("associated with your device in our dataset"), and is
 done privately (the owner, 2026-10-11; docs/lab-dashboard.md, private
 views): `records-pull --pseudonyms` labels each ID by a letter, in memory,
 into a file outside the repo; the hash is never printed or written. Nothing
-grouped by ID is published.
+grouped by ID is published: the strength dashboard's rows for single players
+(ADR 0018) are behind the pre-release site's lock, with no letter and no count.
 
 ## Build order
 

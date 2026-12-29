@@ -15,6 +15,7 @@ import { pathIs } from './home';
 import { getPrivacy, noticeSeen, onPrivacyChange, usedBefore } from './privacy';
 import { post } from './records';
 import { STAGE } from './stage';
+import { isTester } from './tester';
 
 const KEY = 'whimsy-whist:visits:v1';
 const MONTHS_KEPT = 13;
@@ -87,8 +88,8 @@ const INVITED = ((): boolean => {
   }
 })();
 
-/** Nobody's visit: a demo, a pretend friend, a frozen scene, the lab, or a branch preview (which keeps no records either). */
-const notAVisit = (): boolean => DEMO || FRIEND !== null || STAGE !== null || pathIs('lab') || import.meta.env.VITE_RECORDS === 'off';
+/** Nobody's visit: a demo, a pretend friend, a frozen scene, the lab, a tester's browser (tester.ts), or a branch preview (which keeps no records either). */
+const notAVisit = (): boolean => DEMO || FRIEND !== null || STAGE !== null || pathIs('lab') || pathIs('strength') || isTester() || import.meta.env.VITE_RECORDS === 'off';
 
 const may = (): boolean => !notAVisit() && noticeSeen() && getPrivacy() !== 'private';
 /** Kept only once the server has it, so a visit offline or to a server that doesn't count yet is said again later. */

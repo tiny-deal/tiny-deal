@@ -1,0 +1,28 @@
+/* SPDX-License-Identifier: AGPL-3.0-or-later */
+/* The tester's page (Tester.tsx). */
+.tester {
+  display: grid;
+  gap: 14px;
+  align-content: center;
+  justify-items: start;
+  max-width: 26rem;
+  min-height: 100dvh;
+  margin: 0 auto;
+  padding: 24px;
+  color: var(--text);
+  font: var(--type-body);
+}
+.tester__title {
+  margin: 0;
+  font: var(--type-title);
+}
+.tester p {
+  margin: 0;
+}
+.tester__code {
+  font: 600 1.5rem/1.3 ui-monospace, Menlo, monospace;
+  user-select: all;
+}
+.tester__play {
+  color: var(--text-dim);
+}

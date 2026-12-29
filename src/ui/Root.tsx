@@ -23,6 +23,8 @@ import { AT_HOME, pathIs } from './home';
 import { homeHref } from './gameList';
 // The lab is its own chunk: no table needs it.
 const Lab = lazy(() => import('./lab/Lab').then((m) => ({ default: m.Lab })));
+const Tester = lazy(() => import('./Tester').then((m) => ({ default: m.Tester })));
+const StrengthPage = lazy(() => import('./lab/StrengthPage').then((m) => ({ default: m.StrengthPage })));
 // So is the pretend friend, which only a pre-release tab that asked for one ever fetches (friend/mode.ts).
 const FriendPanel = lazy(() => import('./friend/FriendPanel').then((m) => ({ default: m.FriendPanel })));
 
@@ -73,10 +75,26 @@ function takeGo(game: GameKey): Go {
 export function Root() {
   // The lab's door: an address nothing links to (docs/backlog.md, phase 2).
   const [lab] = useState(() => FEATURES.lab && pathIs('lab'));
+  // How strong the AIs are, on the same terms (docs/lab-dashboard.md, Strength).
+  const [tester] = useState(() => new URLSearchParams(location.search).has('tester'));
+  const [strength] = useState(() => FEATURES.lab && pathIs('strength'));
   if (lab)
     return (
       <Suspense fallback={null}>
         <Lab />
+      </Suspense>
+    );
+  // A tester's browser, set up once by its link (tester.ts), on either site.
+  if (tester)
+    return (
+      <Suspense fallback={null}>
+        <Tester />
+      </Suspense>
+    );
+  if (strength)
+    return (
+      <Suspense fallback={null}>
+        <StrengthPage />
       </Suspense>
     );
   return <Home />;
