@@ -14,13 +14,13 @@ const games = [
   hearts(0, 12),
   hearts(5, 'me', { site: 'pre' }),
 ].sort((a, b) => (a.date < b.date ? -1 : 1));
-const numbers = { at: '2026-12-29T14:00:00Z', counted: '2026-12-28', months: [{ month: '2026-11', people: 3, least: true }, { month: '2026-12', people: 12, least: true }], games };
+const numbers = { at: '2026-12-29T14:00:00Z', counted: '2026-12-28', months: [{ month: '2026-11', people: 3, least: true }, { month: '2026-12', people: 12, least: true }], names: { 4: '#1 User' }, games };
 
 async function open(browser, viewport, address = '', published = true) {
   const page = await (await browser.newContext({ viewport, hasTouch: viewport.width < 500 })).newPage();
   page.errors = [];
   page.on('pageerror', (e) => page.errors.push(String(e)));
-  await page.route('**/lab/usage.json', (r) => (published ? r.fulfill({ json: numbers }) : r.fulfill({ contentType: 'text/html', body: '<!doctype html>' })));
+  await page.route('**/lab/live/usage.json', (r) => (published ? r.fulfill({ json: numbers }) : r.fulfill({ contentType: 'text/html', body: '<!doctype html>' })));
   await page.goto(`${BASE}/usage${address}`);
   return page;
 }
@@ -47,10 +47,12 @@ export default {
         if (label === 'phone') await page.touchscreen.tap(you.x + you.width / 2, you.y + you.height / 2);
         else await page.mouse.move(you.x + you.width / 2, you.y + you.height / 2);
         const said = await tip(page);
-        check(`${label}: a dot says its game, score, winner and rules`, /Spades/.test(said) && /310/.test(said) && /You & Player 4 won/.test(said) && /Play to: 300/.test(said), said);
+        check(`${label}: a dot says its game, score, winner and rules`, /Spades/.test(said) && /310/.test(said) && /You & #1 User won/.test(said) && /Play to: 300/.test(said), said);
         check(`${label}: an older game's date says it is UTC, and the page's clock is Eastern`, /Dec UTC/.test(said) && /09:00 ET/.test(await page.locator('.dash__fresh').innerText()), said);
         const inside = await page.locator('.utip').boundingBox();
         check(`${label}: its details stay in the window`, inside && inside.x >= 0 && inside.x + inside.width <= viewport.width && inside.y >= 0, inside);
+        const everywhere = await page.locator('.usage').evaluate((e) => e.textContent);
+        check(`${label}: a player with a name has it in the legend and the list, and nobody else's changes`, /#1 User/.test(await page.locator('.ulegend').innerText()) && !/Player 4\b/.test(everywhere) && /Player 5\b/.test(everywhere));
         await shot(page, `usage-${label}`);
         await page.getByRole('button', { name: /Not keeping stats/ }).click();
         check(`${label}: a tap on the legend takes its dots away`, await until(page, async () => (await dots(page)) === live - 24), await dots(page));
@@ -72,7 +74,7 @@ export default {
     const left = await (await browser.newContext({ viewport: { width: 1280, height: 900 } })).newPage();
     await left.clock.install();
     let now = numbers;
-    await left.route('**/lab/usage.json', (r) => (now ? r.fulfill({ json: now }) : r.abort()));
+    await left.route('**/lab/live/usage.json', (r) => (now ? r.fulfill({ json: now }) : r.abort()));
     await left.goto(`${BASE}/usage?colour=game&game=spades&days=all`);
     await until(left, async () => (await dots(left)) === 1);
     const spades = games.find((g) => g.game === 'spades');

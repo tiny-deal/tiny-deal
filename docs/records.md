@@ -196,7 +196,7 @@ Each one is cheap now and expensive to retrofit.
      games carry the site of the browser that opened it). Not a person,
      only a place, the same for everyone on that site.
 
-   The live page (ADR 0020) says when a game was last heard from, from AWS's own list of the last day's changes. No
+   The TV page (ADR 0020) says when a game was last heard from, from AWS's own list of the last day's changes. No
    time goes into a record.
 
    Deliberately not stored: names, room codes (they get pasted into chats,

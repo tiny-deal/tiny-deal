@@ -34,6 +34,11 @@ export const FEATURES = {
    * owner has decided how it feels (2026-12-29).
    */
   daily: APP_CHANNEL !== 'prod',
+  /**
+   * The moonshot puzzles by number (docs/daily.md, *To share*): `/moonshots` and `/moonshots/3`, on every site, for the
+   * owner to send to friends. Nothing links to them.
+   */
+  moonshots: true,
   /** X-ray, the live outlines (xray/mode.ts), and its switch in Player Settings. */
   xray: APP_CHANNEL !== 'prod',
 };

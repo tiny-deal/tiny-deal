@@ -130,9 +130,13 @@ export function backAngle(angle: number): number {
   return angle > 90 ? angle - 180 : angle < -90 ? angle + 180 : angle;
 }
 
-/** The game's stage, where its table lies (not a table drawn behind a game's home). */
-function tableStage(): Element | null {
-  return [...document.querySelectorAll('.stage')].find((s) => !s.closest('.splash')) ?? null;
+/**
+ * The game's stage, where its table lies (not a table drawn behind a game's home): the one beside its own flights, since
+ * a page can draw several (the TV page's empty table lies under the one playing, and hid every flight sent to it).
+ */
+function tableStage(flights: Element | null | undefined): Element | null {
+  const stage = (root: ParentNode) => [...root.querySelectorAll('.stage')].find((s) => !s.closest('.splash')) ?? null;
+  return (flights?.parentElement && stage(flights.parentElement)) ?? stage(document);
 }
 
 export function anchor(name: string, root: ParentNode = document): Element | null {
@@ -518,7 +522,7 @@ export function MotionProvider({ speed, children }: { speed: Speed; children: Re
         // corner.
         // Every table flight flies in the stage's own layer, over its objects and under its HUD (kit.css, the table's
         // layers); behind a game's home the page's layer keeps to its opening instead.
-        const within = req.within !== undefined ? req.within : aperture ? null : tableStage();
+        const within = req.within !== undefined ? req.within : aperture ? null : tableStage(probe.current?.parentElement);
         const layer = (within ?? probe.current?.parentElement)?.getBoundingClientRect();
         if (layer && (layer.left !== 0 || layer.top !== 0)) {
           const shift = (r: Rect): Rect => ({ ...r, x: r.x - layer.left, y: r.y - layer.top });

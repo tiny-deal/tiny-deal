@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: AGPL-3.0-or-later */
-/* The live page (docs/lab-dashboard.md, Live): a table that plays games back, and a column beside it, read from across
+/* The TV page (docs/lab-dashboard.md, TV): a table that plays games back, and a column beside it, read from across
    a desk for hours. The players' colours are the usage dashboard's (usage.css). */
-.live {
+.tv {
   --side: clamp(260px, 19vw, 360px);
   display: grid;
   grid-template-columns: minmax(0, 1fr) var(--side);
@@ -9,26 +9,31 @@
   overflow: hidden;
   background: var(--bg);
 }
-.usage.live > * + * {
+.usage.tv > * + * {
   margin-top: 0;
 }
-.live__title {
+.tv__title {
   position: absolute;
   width: 1px;
   height: 1px;
   overflow: hidden;
   clip-path: inset(50%);
 }
-.live__table {
+.tv__table {
   position: relative;
   min-width: 0;
   isolation: isolate;
 }
+/* With nobody playing: the felt and its scoreboard, bare, under whatever comes on. */
+.tv__empty {
+  position: absolute;
+  inset: 0;
+}
 /* Its own two doors lead nowhere here. */
-.live__table .feltbar {
+.tv__table .feltbar {
   visibility: hidden;
 }
-.live__say {
+.tv__say {
   position: absolute;
   inset: 45% 0 auto;
   margin: 0;
@@ -37,16 +42,16 @@
   text-align: center;
 }
 
-.live__side {
+.tv__side {
   min-height: 0;
   padding: 20px 12px;
   overflow-y: auto;
   scrollbar-width: none;
   border-left: 1px solid #0c0b0a;
-  animation: live-drift 40min steps(1) infinite;
+  animation: tv-drift 40min steps(1) infinite;
 }
 /* A few pixels, now and then, so that nothing burns into a screen left on. */
-@keyframes live-drift {
+@keyframes tv-drift {
   25% {
     transform: translate(-4px, 5px);
   }
@@ -57,23 +62,23 @@
     transform: translate(-3px, 8px);
   }
 }
-.live__side > * + * {
+.tv__side > * + * {
   margin-top: 24px;
 }
-.live__side :where(ul, ol, p, h2) {
+.tv__side :where(ul, ol, p, h2) {
   margin: 0;
   padding: 0;
   list-style: none;
 }
-.live__head {
+.tv__head {
   padding: 0 10px 6px;
   color: var(--text-dim);
   font: var(--type-label);
 }
-.live__head--now {
+.tv__head--now {
   color: var(--accent);
 }
-.live__lost {
+.tv__lost {
   padding: 0 10px;
   color: var(--text-dim);
 }
@@ -122,17 +127,17 @@
 
 /* No room beside it: the table first, a screen of its own, and the column under it. */
 @media (max-width: 899px), (max-aspect-ratio: 5/4) {
-  .live {
+  .tv {
     display: block;
     overflow-y: auto;
   }
-  .live__table {
+  .tv__table {
     height: 88dvh;
   }
-  .live__table .app {
+  .tv__table .app {
     height: 100%;
   }
-  .live__side {
+  .tv__side {
     border-left: 0;
   }
 }

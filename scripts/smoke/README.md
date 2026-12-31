@@ -29,7 +29,7 @@ running and re-run the suite quickly.
 | `canvas`     | The fixed canvas: no region on the table ever moves |
 | `choices`    | Every surface, back, ink, face and colouring is drawn as asked, and your sheet changes the look live |
 | `clutter` | Oh Sh*t at its most crowded, on a Pixel 7 and a small phone |
-| `daily` | The daily moonshot: Home's row, the goal, every hand face up and readable, a lost try and trying again, the same answers to the same cards, a reload mid-try, and the known winning line winning in the browser |
+| `daily` | The daily moonshot: Home's row, the goal, every hand face up and readable, a lost try and trying again, the same answers to the same cards, a reload mid-try, and the known winning line winning in the browser; and the puzzles by number |
 | `deal`       | A deal deals before it turns; no card appears before its flight |
 | `dealer` | The Dealer deals, and the deal rotates |
 | `demo` | The demo: every game played by itself past its first hand, solo and with Sam; the round of games from Home; one game again and again; pause, skip and stop; your own saves untouched and nothing sent |
@@ -90,7 +90,7 @@ running and re-run the suite quickly.
 | `watch` | Watching the AIs play at your own table |
 | `strength` | The strength dashboard, on made-up numbers, at desktop and phone widths |
 | `usage` | The usage dashboard, on made-up numbers, at desktop and phone widths |
-| `live` | The live page: games played back in turn, a click that picks one, and coming back after a lost connection |
+| `tv` | The TV page: empty until somebody plays, their hands as they come in, the queue, a click that picks a game, and coming back after a lost connection |
 | `whole` | Every game, through its reference match, on three screens and every surface, and with the longest names: no name, chip, label, button or score is cut off or covered, no name or label crosses a card, every button that is on and every playable card has room for a finger |
 | `whisthard` | German Whist's Hard plays a whole deal on the beat |
 | `whistwide` | German Whist's table on a screen wider than tall |

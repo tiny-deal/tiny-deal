@@ -94,6 +94,8 @@ export interface RoomLinkOptions<S, A> {
   jump(game: S): void;
   /** How long an unattended Dealer's seat waits before this browser deals the first hand for it. */
   dealDelay: number;
+  /** How long an AI would take over the move due now: how long a game played back (the TV page) waits before each. */
+  pace: number;
 }
 
 export interface RoomLink<A> {
@@ -146,7 +148,7 @@ export function gameFromLog<S, A>(spec: GameSpec<S, A>, seed: number, dealer: nu
   }
 }
 
-export function useRoomLink<S, A>({ net, spec, rules, game, ready, over, apply, jump, dealDelay }: RoomLinkOptions<S, A>): RoomLink<A> {
+export function useRoomLink<S, A>({ net, spec, rules, game, ready, over, apply, jump, dealDelay, pace }: RoomLinkOptions<S, A>): RoomLink<A> {
   const room = net?.room ?? null;
   const me = net?.me ?? 0;
   const played = net?.game ?? null;
@@ -169,9 +171,10 @@ export function useRoomLink<S, A>({ net, spec, rules, game, ready, over, apply, 
   );
 
   // Behind a game's home every move is the log's, already there: each waits a beat, so the match goes at about one
-  // move a second, the flight's 320ms included (the owner, 2026-12-20; once an AI's own beat, 2026-10-26).
+  // move a second, the flight's 320ms included (the owner, 2026-12-20; once an AI's own beat, 2026-10-26). A game
+  // played back to be watched goes at the table's own pace instead, as if AIs played every seat.
   const backdrop = useBackdrop();
-  const beat = backdrop ? 680 : 0;
+  const beat = !backdrop ? 0 : net?.watching ? pace : 680;
 
   useEffect(() => {
     if (!net || !room || !log || !played) return;

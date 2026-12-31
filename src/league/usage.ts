@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * The usage dashboard's method (docs/lab-dashboard.md, Usage): records and visit totals in, a row a game and a count
- * a month out. Pure; scripts/lab/usage.mts does the reading.
+ * a month out. Pure; src/live/usageNow.ts does the reading.
  */
 import { rulesInWords } from '../engine/houseRules';
 import { HOUSE, specOfLog } from '../engine/specs';
@@ -21,22 +21,57 @@ export interface PulledRecord {
   complete: boolean;
   assisted?: boolean;
   result: { score: number[]; winner: number | null };
-  seats: { kind: 'human' | 'ai'; difficulty?: string; player?: string }[];
+  seats: { kind: 'human' | 'ai'; difficulty?: string; player?: string; own?: OwnBrowser; ref?: string }[];
   actions: { seat: number; action: unknown }[];
 }
 
+/** One of the owner's own browsers: which code in lab-digest/my-devices.json, and who it was before it was theirs. */
+export interface OwnBrowser {
+  code: number;
+  player: string;
+}
+/**
+ * The first codes in the file came before the numbers did, and never had one. A browser enrolled since may have been
+ * `Player 5`: it leaves its number empty, so nobody else's moves. So codes are only ever added at the end.
+ */
+const NEVER_NUMBERED = 3;
+/** The day numbering began. */
+const BEGAN = '2026-12-29';
+
 /** What numbering the players reads of a record. */
-export type SeatedRecord = Pick<PulledRecord, 'id' | 'date' | 'channel'> & { readonly seats: readonly { readonly player?: string }[] };
+export type SeatedRecord = Pick<PulledRecord, 'id' | 'date' | 'channel'> & { readonly seats: readonly { readonly player?: string; readonly own?: OwnBrowser }[] };
 
 const inOrder = <R extends SeatedRecord>(records: readonly R[]): R[] => [...records].sort((a, b) => (a.date !== b.date ? (a.date < b.date ? -1 : 1) : a.id < b.id ? -1 : 1));
 
-/** Players by number, in the order they first played on the live site, so that a new one there never changes another's; then everyone else. */
+/**
+ * Players by number, the same on every dashboard: in the order they first played, so that a new one never changes
+ * another's. Those from when numbering began keep that day's order, the live site's players first. Only a player deleting or unlinking all their games moves those
+ * after them, since nothing of theirs is kept to hold the place.
+ */
 export function numbered(all: readonly SeatedRecord[]): Map<string, number> {
   const records = inOrder(all);
   const out = new Map<string, number>();
+  const old = records.filter((r) => r.date <= BEGAN);
   const live = (r: SeatedRecord) => r.channel === 'prod';
-  for (const r of [...records.filter(live), ...records.filter((r) => !live(r))]) for (const s of r.seats) if (s.player && s.player !== 'me' && !out.has(s.player)) out.set(s.player, out.size + 1);
+  for (const r of [...old.filter(live), ...old, ...records]) for (const s of r.seats) {
+    const who = s.own ? (s.own.code < NEVER_NUMBERED ? null : s.own.player) : s.player === 'me' ? null : s.player;
+    if (who && !out.has(who)) out.set(who, out.size + 1);
+  }
   return out;
+}
+
+/** The players the owner has named, by their numbers. `nameOf` knows a person by who they are, so a name stays theirs if their number moves. */
+export function namesOf(number: ReadonlyMap<string, number>, nameOf: (player: string) => string | undefined): Record<number, string> {
+  return Object.fromEntries([...number].flatMap(([who, n]) => {
+    const name = nameOf(who);
+    return name ? [[n, name]] : [];
+  }));
+}
+
+/** Players' numbers by what finds their rows on the strength dashboard (`ref`): its file is in the repository, so it can't say them itself. */
+export function strengthNumbers(records: readonly PulledRecord[]): Record<string, number> {
+  const number = numbered(records);
+  return Object.fromEntries(records.flatMap((r) => r.seats.flatMap((s) => (s.ref && s.player ? [[s.ref, number.get(s.player)!]] : []))));
 }
 
 /** How many hands were finished or begun: the engine's own count, or the deals in the log where an old game no longer replays. */

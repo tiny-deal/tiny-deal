@@ -217,7 +217,7 @@ export function cleanChannel(value: unknown): Channel | undefined {
 
 /** The zone every record is dated in, whoever plays and wherever, so an evening's games are that evening's. */
 export const RECORD_ZONE = 'America/New_York';
-function recordDate(now: number): string {
+export function recordDate(now: number): string {
   const part = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: RECORD_ZONE, year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(now).map((p) => [p.type, p.value]));
   return `${part.year}-${part.month}-${part.day}`;
 }

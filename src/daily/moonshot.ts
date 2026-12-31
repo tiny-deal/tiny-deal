@@ -62,3 +62,7 @@ export function moonshotOn(day: number, chosen: Record<string, Moonshot> = calen
   }
   return hands[(day - 1) % hands.length]!;
 }
+
+/** The puzzles by number, from 1: the pool as it lies, which only ever grows at its end, so a shared number stays its hand's. */
+export const PUZZLES = pool.length;
+export const puzzleAt = (n: number): Moonshot | null => (pool as unknown as Moonshot[])[n - 1] ?? null;

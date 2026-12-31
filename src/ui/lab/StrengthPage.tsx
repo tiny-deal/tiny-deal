@@ -5,6 +5,7 @@
  * page, where each game's first Medium is 1000, and next to no words. Reads /lab/strength.json; writes and sends nothing.
  */
 import { useEffect, useState } from 'react';
+import { fetchUsage, playerName, type Names } from './usage';
 import { fetchStrength, type Strength, type StrengthGame } from './strength';
 
 const day = (iso: string) => new Date(iso.length === 10 ? `${iso}T12:00:00` : iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
@@ -34,15 +35,20 @@ interface Row {
 
 const GROUP = { top: 'Top', middle: 'Middle', bottom: 'Bottom', all: 'Player' } as const;
 
+/** Players' numbers by the `ref` of their rows, and the names some have. */
+interface Players {
+  numbers: Readonly<Record<string, number>>;
+  names?: Names;
+}
 /** Everybody in a game, strongest first; whoever has no number yet comes last. */
-function ranking(g: StrengthGame): Row[] {
+function ranking(g: StrengthGame, { numbers, names }: Players): Row[] {
   const seen: Partial<Record<string, number>> = {};
   const rows: Row[] = [
     ...g.levels.map((r): Row => ({ kind: 'level', label: r.label, tag: !g.offered || r.where === 'both' ? undefined : r.where === 'pre' ? 'pre-release' : 'live', elo: r.elo, range: r.range, ring: r.where === 'pre' })),
     ...g.outside.map((r): Row => ({ kind: 'outside', label: r.label, elo: r.elo, range: r.range })),
     ...(g.everyone ? [{ kind: 'everyone', label: 'Everyone', tag: `${g.people.hands} hands`, ...g.everyone } satisfies Row] : []),
     ...(g.you?.elo ? [{ kind: 'you', label: 'You', tag: `${g.you.hands} hand${g.you.hands === 1 ? '' : 's'}`, elo: g.you.elo, range: g.you.range } satisfies Row] : []),
-    ...g.players.map((p): Row => ({ kind: 'player', label: g.players.length === 1 ? 'Player' : `${GROUP[p.group]} ${(seen[p.group] = (seen[p.group] ?? 0) + 1)}`, tag: `${p.hands.replace(' to ', '–')} hands`, elo: p.elo, range: p.range })),
+    ...g.players.map((p): Row => ({ kind: 'player', label: p.ref && numbers[p.ref] ? playerName(numbers[p.ref]!, names) : g.players.length === 1 ? 'Player' : `${GROUP[p.group]} ${(seen[p.group] = (seen[p.group] ?? 0) + 1)}`, tag: `${p.hands.replace(' to ', '–')} hands`, elo: p.elo, range: p.range })),
   ];
   return rows.sort((a, b) => (b.elo ?? -Infinity) - (a.elo ?? -Infinity) || 0);
 }
@@ -78,7 +84,7 @@ function Line({ row: { kind, label, tag, elo, range, ring }, axis }: { row: Row;
   );
 }
 
-function Game({ g, axis }: { g: StrengthGame; axis: Axis }) {
+function Game({ g, axis, players }: { g: StrengthGame; axis: Axis; players: Players }) {
   return (
     <section className="dpanel spanel" aria-label={g.label}>
       <header className="dpanel__head">
@@ -103,7 +109,7 @@ function Game({ g, axis }: { g: StrengthGame; axis: Axis }) {
             </tr>
           </thead>
           <tbody>
-            {ranking(g).map((row) => (
+            {ranking(g, players).map((row) => (
               <Line key={`${row.kind} ${row.label} ${row.tag}`} row={row} axis={axis} />
             ))}
           </tbody>
@@ -115,8 +121,11 @@ function Game({ g, axis }: { g: StrengthGame; axis: Axis }) {
 
 export function StrengthPage() {
   const [data, setData] = useState<Strength | null | undefined>(undefined);
+  // The same numbers as /usage: from its file, since this page's is in the repository (ADR 0021).
+  const [players, setPlayers] = useState<Players>({ numbers: {} });
   useEffect(() => {
     document.title = 'AI strength';
+    void fetchUsage().then((u) => setPlayers({ numbers: u?.strength ?? {}, names: u?.names }));
     void fetchStrength().then(setData);
   }, []);
   return (
@@ -130,7 +139,7 @@ export function StrengthPage() {
       {data && (
         <div className="strength__games">
           {data.games.map((g) => (
-            <Game key={g.game} g={g} axis={axisOf(data.games)} />
+            <Game key={g.game} g={g} axis={axisOf(data.games)} players={players} />
           ))}
         </div>
       )}

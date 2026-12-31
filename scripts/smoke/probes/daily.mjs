@@ -9,7 +9,8 @@ import { BASE, shot, until, VIEWS, wait } from '../lib.mjs';
 
 const read = (path) => JSON.parse(readFileSync(new URL(`../../../${path}`, import.meta.url), 'utf8'));
 const LINES = read('scripts/daily/moonshot-lines.json');
-const HAND = read('src/daily/moonshots.json')[0];
+const POOL = read('src/daily/moonshots.json');
+const HAND = POOL[0];
 const LINE = LINES[HAND.seed].split(' ');
 
 async function visit(browser, view, path) {
@@ -29,7 +30,7 @@ async function visit(browser, view, path) {
 
 const paper = (page) => page.evaluate(() => document.querySelector('.daily .gameover__paper')?.innerText ?? null);
 const playable = (page) => page.evaluate(() => [...document.querySelectorAll('.hhand .card--playable')].map((e) => e.dataset.card));
-const log = (page) => page.evaluate(() => Object.values(JSON.parse(localStorage.getItem('whimsy-whist:daily:v1') ?? '{}'))[0] ?? null);
+const log = (page, key = 'daily') => page.evaluate((k) => Object.values(JSON.parse(localStorage.getItem(`whimsy-whist:${k}:v1`) ?? '{}'))[0] ?? null, key);
 const button = (page, name) => page.locator('.daily').getByRole('button', { name });
 
 /** Play cards as they come up, by `pick`, until a sheet appears or `most` are played. */
@@ -148,6 +149,36 @@ export default {
     await shut.waitForSelector('.hhand [data-card]');
     check('and hidden when asked', (await shut.locator('.openhand').count()) === 0 && (await shut.locator('.kit-side__card').count()) > 0);
     await shut.context().close();
+
+    // The puzzles by number: a list, a puzzle, and on to the next.
+    const shared = await visit(browser, VIEWS.phone, '/moonshots');
+    await shared.waitForSelector('.moonshots');
+    const closed = shared.locator('.disclosure button').first();
+    if (await until(shared, async () => (await closed.count()) > 0, { tries: 20 })) await closed.click();
+    check('the list has every puzzle', (await shared.locator('.moonshots__one').count()) === POOL.length);
+    await shared.locator('.moonshots__one').first().click();
+    await shared.waitForURL(/\/moonshots\/1$/);
+    await shared.waitForSelector('.daily .gameover__paper');
+    check('a puzzle goes by its number, not a date', /^Moonshot Puzzle 1\n/.test(await paper(shared)), await paper(shared));
+    await wait(shared, 500);
+    await shot(shared, 'moonshots-goal');
+    await button(shared, 'Play').click();
+    await play(shared, (cards, n) => (cards.includes(LINE[n]) ? LINE[n] : null));
+    await until(shared, async () => (await paper(shared)) !== null, { tries: 100 });
+    check('a puzzle won says nothing of days', /^You shot the moon!\s+That was attempt #1\s+Next puzzle/.test((await paper(shared)) ?? ''), await paper(shared));
+    await wait(shared, 1200);
+    const wide = await whole(shared);
+    check('and its sheet is whole', wide.fits && wide.over <= 0 && wide.page <= 0, wide);
+    await shot(shared, 'moonshots-won');
+    check('the daily has no part in it', (await log(shared)) === null && (await log(shared, 'moonshots')).shot === true);
+    await shared.locator('.daily').getByRole('link', { name: 'Next puzzle' }).click();
+    await shared.waitForURL(/\/moonshots\/2$/);
+    await shared.goto(`${BASE}/moonshots/999`);
+    await shared.waitForSelector('.moonshots');
+    check('a won puzzle is marked, and a number with no puzzle shows the list', (await shared.locator('.moonshots__one--shot').count()) === 1);
+    await shot(shared, 'moonshots-list');
+    check('no console errors there', shared.errors.length === 0, shared.errors.slice(0, 3));
+    await shared.context().close();
 
     for (const [name, view] of [['small', { viewport: { width: 320, height: 568 }, isMobile: true, hasTouch: true }], ['laptop', VIEWS.laptop]]) {
       const p = await visit(browser, view, '/daily?day=2');

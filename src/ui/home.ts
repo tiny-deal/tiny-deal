@@ -5,11 +5,14 @@
  */
 import { STAGE } from './stage';
 
-export function pathIs(name: string): boolean {
+/** This page's path in the site, without its slashes at either end. */
+export function pathHere(): string {
   const base = import.meta.env.BASE_URL.replace(/\/$/, '');
   const path = location.pathname.startsWith(base) ? location.pathname.slice(base.length) : location.pathname;
-  return path.replace(/^\/+|\/+$/g, '') === name;
+  return path.replace(/^\/+|\/+$/g, '');
 }
+
+export const pathIs = (name: string): boolean => pathHere() === name;
 
 function atHome(): boolean {
   try {

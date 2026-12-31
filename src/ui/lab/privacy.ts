@@ -304,8 +304,9 @@ export const handsBand = (n: number): string => HANDS_BANDS[n >= 200 ? 3 : n >= 
 const STRENGTH_ROW: Shape = { kind: 'string', label: 'string', where: 'string', elo: 'number', range: ['number'], deals: 'number', on: 'string' };
 /**
  * The strength dashboard (docs/lab-dashboard.md, Strength), the one page with a row for a single player: behind the
- * pre-release site's lock, never in the public copy. A player's row is an Elo, its range and a band of hands. It has
- * no letter, so nothing says that two games' rows are one player.
+ * pre-release site's lock, never in the public copy. A player's row is an Elo, its range and a band of hands. Its
+ * `ref` differs in every game, so nothing here says that two games' rows are one player: only the usage dashboard's
+ * numbers do, which are never in the repository (ADR 0021).
  */
 export const STRENGTH_SHAPE: Shape = {
   at: 'string',
@@ -322,7 +323,7 @@ export const STRENGTH_SHAPE: Shape = {
       /** The owner, by the devices they named themselves (src/ui/tester.ts). */
       you: { elo: 'number', range: ['number'], hands: 'number' },
       people: { hands: 'number', regular: 'number', keepers: 'number', enough: 'number' },
-      players: [{ group: 'string', elo: 'number', range: ['number'], hands: 'string' }],
+      players: [{ group: 'string', ref: 'string', elo: 'number', range: ['number'], hands: 'string' }],
     },
   ],
 };
@@ -349,6 +350,9 @@ export function strengthProblems(strength: unknown, options: PrivacyOptions = {}
 export const USAGE_SHAPE: Shape = {
   at: 'string',
   counted: 'string',
+  strength: { [ANY]: 'number' },
+  /** What the owner calls a player, by their number: never who they are. */
+  names: { [ANY]: 'string' },
   months: [{ month: 'string', people: 'number', least: 'boolean' }],
   games: [
     { date: 'string', zone: 'string', game: 'string', site: 'string', seats: ['scalar'], score: ['number'], winner: 'number', hands: 'number', done: 'boolean', assisted: 'boolean', rules: ['string'] },
@@ -366,12 +370,13 @@ export function usageProblems(usage: unknown, options: PrivacyOptions = {}): str
 }
 
 /**
- * The live page (docs/lab-dashboard.md, Live; ADR 0020): a usage row for each game of the last day, with when it was
+ * The TV page (docs/lab-dashboard.md, TV; ADR 0020): a usage row for each game of the last day, with when it was
  * last heard from, to the minute, and the tables open now by their game and how many are at them. No record id, room
  * code or name. A game's moves are answered apart, by its key, once it has finished or been left (src/live/feed.ts).
  */
 export const LIVE_SHAPE: Shape = {
   at: 'string',
+  names: { [ANY]: 'string' },
   games: [{ ...(USAGE_SHAPE as { games: readonly [{ readonly [key: string]: Shape }] }).games[0], key: 'string', first: 'string', last: 'string', now: 'boolean', moves: 'number', ready: 'boolean' }],
   tables: [{ game: 'string', phase: 'string', people: 'number', seats: 'number' }],
 };

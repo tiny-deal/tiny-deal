@@ -19,14 +19,15 @@ import { GameOver } from './GameOver';
 import { dropRoomCode, takeRoomCode } from './roomCode';
 import { FEATURES } from './features';
 import { Splash } from './Splash';
-import { AT_HOME, pathIs } from './home';
+import { AT_HOME, pathHere, pathIs } from './home';
 import { homeHref } from './gameList';
 // The lab is its own chunk: no table needs it.
 const Lab = lazy(() => import('./lab/Lab').then((m) => ({ default: m.Lab })));
 const Tester = lazy(() => import('./Tester').then((m) => ({ default: m.Tester })));
 const StrengthPage = lazy(() => import('./lab/StrengthPage').then((m) => ({ default: m.StrengthPage })));
 const Daily = lazy(() => import('./daily/Daily').then((m) => ({ default: m.Daily })));
-const LivePage = lazy(() => import('./lab/LivePage').then((m) => ({ default: m.LivePage })));
+const Moonshots = lazy(() => import('./daily/Moonshots').then((m) => ({ default: m.Moonshots })));
+const TvPage = lazy(() => import('./lab/TvPage').then((m) => ({ default: m.TvPage })));
 const UsagePage = lazy(() => import('./lab/UsagePage').then((m) => ({ default: m.UsagePage })));
 // So is the pretend friend, which only a pre-release tab that asked for one ever fetches (friend/mode.ts).
 const FriendPanel = lazy(() => import('./friend/FriendPanel').then((m) => ({ default: m.FriendPanel })));
@@ -82,7 +83,13 @@ export function Root() {
   const [tester] = useState(() => new URLSearchParams(location.search).has('tester'));
   const [strength] = useState(() => FEATURES.lab && pathIs('strength'));
   const [daily] = useState(() => FEATURES.daily && pathIs('daily'));
-  const [live] = useState(() => FEATURES.lab && pathIs('live'));
+  // The puzzles by number, or one of them: addresses to share, which nothing links to.
+  const [moonshots] = useState(() => FEATURES.moonshots && /^moonshots(\/|$)/.test(pathHere()));
+  const [tv] = useState(() => {
+    // Its first address, `/live`, still leads there.
+    if (FEATURES.lab && pathIs('live')) history.replaceState(null, '', `${import.meta.env.BASE_URL}tv${location.search}`);
+    return FEATURES.lab && pathIs('tv');
+  });
   const [usage] = useState(() => FEATURES.lab && pathIs('usage'));
   if (lab)
     return (
@@ -103,16 +110,22 @@ export function Root() {
         <StrengthPage />
       </Suspense>
     );
-  if (live)
+  if (tv)
     return (
       <Suspense fallback={null}>
-        <LivePage />
+        <TvPage />
       </Suspense>
     );
   if (usage)
     return (
       <Suspense fallback={null}>
         <UsagePage />
+      </Suspense>
+    );
+  if (moonshots)
+    return (
+      <Suspense fallback={null}>
+        <Moonshots />
       </Suspense>
     );
   if (daily)

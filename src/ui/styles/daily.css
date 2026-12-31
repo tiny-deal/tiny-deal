@@ -32,11 +32,13 @@
   padding-top: 14px;
   border-top: 1px solid rgba(27, 27, 26, 0.16);
 }
+.daily__go .btn {
+  text-decoration: none;
+}
 .felt .daily__go .btn:not(.btn--primary) {
   background: transparent;
   border-color: rgba(27, 27, 26, 0.4);
   color: var(--card-black);
-  text-decoration: none;
 }
 
 /* Home's row: its door, over the search. */
@@ -57,4 +59,55 @@
 .splash__daily:hover,
 .splash__daily:focus-visible {
   background: rgba(255, 255, 255, 0.06);
+}
+
+/* The puzzles by number (daily/Moonshots.tsx): a page of numbers, a won one filled. */
+.moonshots {
+  min-height: 100dvh;
+  box-sizing: border-box;
+  padding: max(28px, var(--inset-top)) 20px 64px;
+  background: var(--bg);
+  color: var(--page-text);
+}
+.moonshots > * {
+  max-width: 32rem;
+  margin-inline: auto;
+}
+.moonshots__home {
+  display: block;
+  font: var(--type-body);
+  color: var(--text-dim);
+  text-decoration: none;
+}
+.moonshots__title {
+  margin-block: 12px 24px;
+  font: var(--type-display);
+  color: var(--page-strong);
+}
+.moonshots__list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(56px, 1fr));
+  gap: 10px;
+  padding: 0;
+  list-style: none;
+}
+.moonshots__one {
+  display: grid;
+  place-items: center;
+  height: 56px;
+  border: 1px solid color-mix(in srgb, var(--on-surface) 40%, transparent);
+  border-radius: 8px;
+  font: var(--type-title);
+  color: var(--page-strong);
+  text-decoration: none;
+}
+.moonshots__one:hover,
+.moonshots__one:focus-visible {
+  background: rgba(255, 255, 255, 0.06);
+}
+.moonshots__one--shot,
+.moonshots__one--shot:is(:hover, :focus-visible) {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--card-black);
 }

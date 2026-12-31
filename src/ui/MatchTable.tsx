@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /**
- * A match played out on its game's real table with nobody at it: behind the splash (Splash.tsx), and on the live page
- * (lab/LivePage.tsx). Every move is in the log from the start, and the game's own controller applies them one at a time,
+ * A match played out on its game's real table with nobody at it: behind the splash (Splash.tsx), and on the TV page
+ * (lab/TvPage.tsx). Every move is in the log from the start, and the game's own controller applies them one at a time,
  * each when the table is still, with the flights of a real game. Put it under a BackdropContext, which keeps the shell
  * quiet: nothing is recorded or saved.
  */
@@ -60,8 +60,9 @@ export function Layer({ leaving, children }: { leaving: boolean; children: React
 }
 
 /**
- * One match on its table. Nobody at it may move (the room's `me` is no one). `onOver` is called once: when the game is
- * over, or with `toEnd` when its last move has been seen, which is all there is of a game left early.
+ * One match on its table. Nobody at it may move (the room's `me` is no one). `onOver` is called when the game is
+ * over, or with `toEnd` when its last move has been seen, which is all there is so far of a game going on. Give it a
+ * match that goes on from there, and it plays the rest and says so again.
  */
 export function MatchTable({ view, played, match, me, start, toEnd = false, onOver }: { view: RoomView; played: GameView; match: BackdropMatch; /** The seat it is seen from. */ me: number; /** Shown and dealt. */ start: boolean; toEnd?: boolean; onOver(): void }) {
   const whole = useMemo<LoggedAction[]>(() => match.actions.map((action, index) => ({ index, seat: 0, action })), [match]);
@@ -73,11 +74,12 @@ export function MatchTable({ view, played, match, me, start, toEnd = false, onOv
   const log = arrived ? whole : joined;
   const overRef = useRef(onOver);
   overRef.current = onOver;
-  const done = useRef(false);
+  /** How long the match was when it was last said to be over. */
+  const done = useRef(0);
   const net = useMemo<RoomSeatContext>(() => {
     const finish = () => {
-      if (done.current) return;
-      done.current = true;
+      if (done.current >= log.length) return;
+      done.current = log.length;
       overRef.current();
     };
     const room: RoomController = {

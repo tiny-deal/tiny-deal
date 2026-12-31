@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /**
- * The live page's feed (docs/lab-dashboard.md, Live), as src/live/feed.ts answers it. Pure, but for the fetches.
+ * The TV page's feed (docs/lab-dashboard.md, TV), as src/live/feed.ts answers it. Pure, but for the fetches.
  */
-import type { UsageGame } from './usage';
+import type { Names, UsageGame } from './usage';
 
 export interface LiveGame extends UsageGame {
   /** What to ask for it by. */
@@ -14,7 +14,7 @@ export interface LiveGame extends UsageGame {
   now: boolean;
   /** How many moves it has so far. */
   moves: number;
-  /** Finished or left, so it can be played back. */
+  /** Today's rules can play it back, as far as its last finished hand. */
   ready: boolean;
 }
 /** A table somebody is at that has no game in the list yet: gathering, or in its first hand. */
@@ -26,6 +26,7 @@ export interface LiveTable {
 }
 export interface LiveFeed {
   at: string;
+  names?: Names;
   /** The latest first. */
   games: LiveGame[];
   tables: LiveTable[];

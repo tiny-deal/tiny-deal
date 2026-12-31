@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /**
- * The usage dashboard's numbers (docs/lab-dashboard.md, Usage), as scripts/lab/usage.mts writes them, and the
+ * The usage dashboard's numbers (docs/lab-dashboard.md, Usage), as src/live/usageNow.ts makes them, and the
  * questions the page asks of them. Pure, but for the fetch.
  */
 import { GAME_KEYS, PREVIEW_GAMES, gameEntry, type GameKey } from '../../rooms/protocol';
@@ -33,17 +33,23 @@ export interface UsageMonth {
   least: boolean;
 }
 
+/** The players the owner has named, by their numbers. Everybody else is *Player N*. */
+export type Names = Readonly<Record<number, string>>;
+
 export interface Usage {
   at: string;
   /** The first day visits were counted. */
   counted: string | null;
   months: UsageMonth[];
+  /** Players' numbers, by the `ref` of their rows on the strength dashboard. */
+  strength?: Record<string, number>;
+  names?: Names;
   games: UsageGame[];
 }
 
 export async function fetchUsage(): Promise<Usage | null> {
   try {
-    const r = await fetch('/lab/usage.json', { cache: 'no-cache' });
+    const r = await fetch('/lab/live/usage.json', { cache: 'no-store' });
     // A site without the file answers with the app's own page.
     return r.ok && (r.headers.get('content-type') ?? '').includes('json') ? ((await r.json()) as Usage) : null;
   } catch {
@@ -55,7 +61,9 @@ export const gameLabel = (game: string): string => ((GAME_KEYS as readonly strin
 const isPerson = (s: UsageSeat): s is number | 'me' => s === 'me' || typeof s === 'number';
 export const people = (g: UsageGame): (number | 'me')[] => g.seats.filter(isPerson);
 const title = (s: string) => s[0]!.toUpperCase() + s.slice(1);
-export const seatName = (s: UsageSeat): string => (s === 'me' ? 'You' : s === 0 ? 'Somebody' : typeof s === 'number' ? `Player ${s}` : title(s));
+/** What every dashboard calls a player who keeps stats. */
+export const playerName = (n: number, names: Names = {}): string => names[n] ?? `Player ${n}`;
+export const seatName = (s: UsageSeat, names?: Names): string => (s === 'me' ? 'You' : s === 0 ? 'Somebody' : typeof s === 'number' ? playerName(s, names) : title(s));
 
 /** Whose dot it is, at a table of several: another player who keeps stats, then you, then somebody. */
 export const owner = (g: UsageGame): number | 'me' => {
@@ -64,9 +72,9 @@ export const owner = (g: UsageGame): number | 'me' => {
 };
 
 /** The score, a line for each seat or side: who, how many, and whether they won. */
-export function scoreLines(g: UsageGame): { who: string; score: number; won: boolean }[] {
+export function scoreLines(g: UsageGame, names?: Names): { who: string; score: number; won: boolean }[] {
   const sides = g.score.length < g.seats.length;
-  return g.score.map((score, i) => ({ who: g.seats.filter((_, t) => (sides ? t % g.score.length === i : t === i)).map(seatName).join(' & '), score, won: g.winner === i }));
+  return g.score.map((score, i) => ({ who: g.seats.filter((_, t) => (sides ? t % g.score.length === i : t === i)).map((s) => seatName(s, names)).join(' & '), score, won: g.winner === i }));
 }
 
 /** Kinds of dot under one colouring, in the order they stack from the bottom. `slot`: a categorical colour, or a grey. */
@@ -92,7 +100,7 @@ export function regulars(games: readonly UsageGame[]): number[] {
 }
 
 /** The colouring: its kinds, and which one a game is. `all` is every game there is, so that a filter never changes a colour. */
-export function colouring(by: Colour, all: readonly UsageGame[]): { kinds: Kind[]; of(g: UsageGame): string } {
+export function colouring(by: Colour, all: readonly UsageGame[], names?: Names): { kinds: Kind[]; of(g: UsageGame): string } {
   const slot = (i: number) => (i + 1) as Kind['slot'];
   if (by === 'game') {
     const main = GAME_KEYS.filter((g) => !PREVIEW_GAMES.includes(g)).slice(0, 8);
@@ -107,7 +115,7 @@ export function colouring(by: Colour, all: readonly UsageGame[]): { kinds: Kind[
   const named = regulars(all);
   return {
     kinds: [
-      ...named.map((p, i): Kind => ({ key: String(p), label: `Player ${p}`, slot: slot(i) })),
+      ...named.map((p, i): Kind => ({ key: String(p), label: playerName(p, names), slot: slot(i) })),
       { key: 'few', label: 'Seen on one day', slot: 'few' },
       { key: 'me', label: 'You', slot: 'you' },
       { key: 'nobody', label: 'Not keeping stats', slot: 'nobody' },

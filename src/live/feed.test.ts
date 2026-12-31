@@ -31,7 +31,7 @@ function setup(records: StoredRecord[], rooms: StoredRoom[] = [], othersSince: s
   };
   const wrote = (id: string, minutesAgo: number, gone = false) => waiting.records.push({ pk: `rec#${id}`, sk: 'v', at: NOW - minutesAgo * MIN, gone });
   const moved = (code: string, minutesAgo = 0) => waiting.rooms.push({ pk: `room#${code}`, sk: 'meta', at: NOW - minutesAgo * MIN, gone: false });
-  const live = liveFeed(source, ids, (h) => h === 'mine', othersSince);
+  const live = liveFeed(source, ids, (h) => (h === 'mine' ? 0 : -1), othersSince);
   return { ask: live.now, replay: live.replay, wrote, moved, waiting, calls, records };
 }
 
@@ -50,6 +50,12 @@ describe('the live feed', () => {
       ['2026-12-29T16:40:00.000Z', false],
     ]);
     expect(feed.games[1]!.first).toBe('2026-12-29T19:20:00.000Z');
+  });
+
+  it('says what the owner calls a player, by their number', async () => {
+    const all = [record('a', { seats: [human('one'), ai, ai, ai] }), record('b', { seats: [human('two'), ai, ai, ai] })];
+    const live = liveFeed({ changes: async () => [], record: async (id) => all.find((r) => r.id === id) ?? null, room: async () => null, everyone: async () => all }, ids, () => -1, '', (h) => (h === 'two' ? '#1 User' : undefined));
+    expect((await live.now(NOW)).names).toEqual({ 2: '#1 User' });
   });
 
   it('forgets when a game was after a day, a game its player deleted at once, and leaves out local and old ones', async () => {
@@ -108,15 +114,15 @@ describe('the live feed', () => {
     expect((await s.ask(NOW)).games.map((g) => [g.date, g.last !== null])).toEqual([['2026-12-29', true], ['2026-11-02', false]]);
   });
 
-  it('gives a game to play back only once it has finished or been left', async () => {
+  it('gives any game to play back, going on or not, that today’s rules still play', async () => {
     const s = setup([record('on'), record('left'), record('done', { complete: true }), record('broken', { complete: true, actions: [{ seat: 0, action: { type: 'nonsense' } }] as never })]);
     s.wrote('on', 3);
     s.wrote('left', 20);
     s.wrote('done', 1);
     s.wrote('broken', 30);
     const { games } = await s.ask(NOW);
-    expect(games.map((g) => g.ready)).toEqual([true, false, true, false]);
-    expect(await Promise.all(games.map(async (g) => (await s.replay(g.key, NOW))?.seed ?? null))).toEqual([123456, null, 123456, null]);
+    expect(games.map((g) => g.ready)).toEqual([true, true, true, false]);
+    expect(await Promise.all(games.map(async (g) => (await s.replay(g.key, NOW))?.seed ?? null))).toEqual([123456, 123456, 123456, null]);
     expect(await s.replay('nothere', NOW)).toBeNull();
     expect(new Set(games.map((g) => g.key)).size).toBe(4);
   });
@@ -133,6 +139,9 @@ describe('the live feed', () => {
     s.moved('ABCDEF');
     const feed = await s.ask(NOW);
     expect([feed.games.map((g) => g.seats[0]), feed.tables]).toEqual([['me'], []]);
+    const early = setup(all, [room('ABCDEF')], '2026-12-30');
+    early.moved('ABCDEF');
+    expect((await early.ask(NOW)).tables).toEqual([]);
     const later = setup([...all, record('before', { date: '2026-12-20' })], [], '2026-12-29');
     expect((await later.ask(NOW)).games).toHaveLength(4);
   });

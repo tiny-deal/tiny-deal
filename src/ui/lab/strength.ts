@@ -16,6 +16,8 @@ export interface StrengthRow {
 
 export interface StrengthPlayer {
   group: 'top' | 'middle' | 'bottom' | 'all';
+  /** Finds the player's number in the usage dashboard's file; it says nothing by itself, and differs in every game. */
+  ref?: string;
   elo: number;
   range: [number, number];
   hands: string;

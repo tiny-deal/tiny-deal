@@ -159,6 +159,7 @@ export function useGame(timing: Timing, net: RoomSeatContext, lab = false): Game
     apply: applyAction,
     jump,
     dealDelay: timing.aiBid,
+    pace: timing.aiPlay,
   });
 
   const { toDeal } = useDealGate(game, whistSpec, link, settled, dealShown, setDealShown, startDealAnim);

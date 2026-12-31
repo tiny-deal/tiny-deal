@@ -1,17 +1,17 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /**
- * What is being played, as it happens (docs/lab-dashboard.md, Live; ADR 0020): the games of the last day, those
- * before them, and the tables open now, for `/live` behind the pre-release site's lock.
+ * What is being played, as it happens (docs/lab-dashboard.md, TV; ADR 0020): the games of the last day, those
+ * before them, and the tables open now, for `/tv` behind the pre-release site's lock.
  *
  * Records keep a date and never a time, so "just now" comes from somewhere else: DynamoDB's own list of what changed
  * in a table, which it forgets after a day. This reads that list and keeps nothing. What it answers is the usage
- * dashboard's row for a game, with when it was last heard from, to the minute; and, once a game has finished or been
- * left, the game itself, to be played back.
+ * dashboard's row for a game, with when it was last heard from, to the minute; and the game itself, as far as
+ * its last finished hand, to be played back.
  */
 import { knowsRules } from '../engine/houseRules';
 import { HOUSE, specOfLog } from '../engine/specs';
-import { handsOf, numbered, rulesOf, usageGame, type PulledRecord } from '../league/usage';
-import type { StoredRecord } from '../rooms/records';
+import { handsOf, namesOf, numbered, rulesOf, usageGame, type PulledRecord } from '../league/usage';
+import { recordDate, type StoredRecord } from '../rooms/records';
 import { roomRecordId, type Ids, type StoredRoom } from '../rooms/rooms';
 import { roles, seatedIds, tableSeats, willRecord } from '../rooms/table';
 import { liveProblems } from '../ui/lab/privacy';
@@ -65,18 +65,19 @@ function playable(r: PulledRecord): boolean {
 
 export interface Live {
   now(at: number): Promise<LiveFeed>;
-  /** One of the feed's games, whole, by its key; null for one still going on, or not there. */
+  /** One of the feed's games, as far as it has gone, by its key; null for one not there. */
   replay(key: string, at: number): Promise<LiveReplay | null>;
 }
 
 /**
- * The feed, asked again and again. `mine`: whether a Keep-stats hash is one of the owner's own browsers. `othersSince`:
- * the first day whose games by anybody else may be shown, and tables with them; null for none (ADR 0020).
+ * The feed, asked again and again. `mine`: which of the owner's own browsers a Keep-stats hash is, or -1. `othersSince`:
+ * the first day whose games by anybody else may be shown, and tables with them; null for none (ADR 0020). `nameOf`: the name
+ * the owner has given a player.
  */
-export function liveFeed(source: LiveSource, ids: Pick<Ids, 'hash'>, mine: (hash: string) => boolean, othersSince: string | null): Live {
+export function liveFeed(source: LiveSource, ids: Pick<Ids, 'hash'>, mine: (hash: string) => number, othersSince: string | null, nameOf: (hash: string) => string | undefined = () => undefined): Live {
   /** Every person in it is the owner, by a browser that says so; or it is from a day when anybody's may be shown. */
   const mayShow = (r: Pick<StoredRecord, 'date' | 'seats'>) =>
-    (othersSince !== null && r.date >= othersSince) || r.seats.every((s) => s.kind === 'ai' || (!!s.playerHash && mine(s.playerHash)));
+    (othersSince !== null && r.date >= othersSince) || r.seats.every((s) => s.kind === 'ai' || (!!s.playerHash && mine(s.playerHash) >= 0));
   const heard = new Map<string, { first: number; last: number }>();
   const kept = new Map<string, { asOf: number; record: StoredRecord; row: PulledRecord; playable: boolean }>();
   /** A game's key says nothing about its record: an id would let its holder write to it. */
@@ -97,7 +98,7 @@ export function liveFeed(source: LiveSource, ids: Pick<Ids, 'hash'>, mine: (hash
   /** A record with each Keep-stats seat's player named: `me`, or the hash, which goes no further than the numbering. */
   const named = <R extends Pick<StoredRecord, 'seats'>>(r: R): Omit<R, 'seats'> & Pick<PulledRecord, 'seats'> => ({
     ...r,
-    seats: r.seats.map((s): PulledRecord['seats'][number] => (s.kind === 'ai' ? s : { kind: 'human', ...(s.playerHash ? { player: mine(s.playerHash) ? 'me' : s.playerHash } : {}) })),
+    seats: r.seats.map((s): PulledRecord['seats'][number] => (s.kind === 'ai' ? s : { kind: 'human', ...(s.playerHash ? mine(s.playerHash) >= 0 ? { player: 'me', own: { code: mine(s.playerHash), player: s.playerHash } } : { player: s.playerHash } : {}) })),
   });
 
   const keep = (id: string, asOf: number, record: StoredRecord) => {
@@ -163,7 +164,7 @@ export function liveFeed(source: LiveSource, ids: Pick<Ids, 'hash'>, mine: (hash
     // Nor one with anybody at it who chose Private, now or afterwards, as the privacy page promises.
     const tables: { recordId: string | null; table: LiveTable }[] = [];
     await Promise.all(
-      (othersSince === null ? [] : [...rooms.keys()]).map(async (code) => {
+      (othersSince !== null && recordDate(now) >= othersSince ? [...rooms.keys()] : []).map(async (code) => {
         const room = await source.room(code);
         if (!room || room.channel === 'dev') return;
         for (const g of room.games) {
@@ -203,11 +204,11 @@ export function liveFeed(source: LiveSource, ids: Pick<Ids, 'hash'>, mine: (hash
           last: t ? minute(t.last) : null,
           now: on,
           moves: row.actions.length,
-          // Finished, or left: until then the deal would tell a player at it the hands to come.
-          ready: playable && (row.complete || (quiet && !on)),
+          // A record goes only as far as its last finished hand, so a game going on shows nobody a hand still being played.
+          ready: playable,
         };
       });
-    const feed: LiveFeed = { at: new Date(now).toISOString(), games, tables: tables.filter((t) => !t.recordId || !kept.has(t.recordId)).map((t) => t.table) };
+    const feed: LiveFeed = { at: new Date(now).toISOString(), names: namesOf(numbers, nameOf), games, tables: tables.filter((t) => !t.recordId || !kept.has(t.recordId)).map((t) => t.table) };
     const problems = liveProblems(feed);
     if (problems.length) throw new Error(`live feed refused: ${problems.slice(0, 5).join('; ')}`);
     latest = feed;

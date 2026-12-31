@@ -196,6 +196,7 @@ export function useTrickController<State extends TrickState<Trick>, Action exten
     apply,
     jump,
     dealDelay: timing.aiBid,
+    pace: game.phase === 'handOver' ? timing.dealBeat : rules.aiDelay(game, timing),
   });
   const { runs, note } = link;
 

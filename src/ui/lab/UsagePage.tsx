@@ -1,13 +1,14 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * Who plays, over time: `/usage` on the pre-release site (docs/lab-dashboard.md, Usage; ADR 0019). People a month, and
- * a dot for every game, stacked by day. Next to no words. Reads /lab/usage.json; writes and sends nothing. The view
+ * a dot for every game, stacked by day. Next to no words. Reads /lab/live/usage.json; writes and sends nothing. The view
  * lives in the address, so a view is a link.
  */
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
 import { GAME_KEYS } from '../../rooms/protocol';
+import { refreshToUpdate, useUpdate } from '../useUpdate';
 import { setParams, useParam } from './address';
-import { addDays, clock, colouring, COLOURS, daysBetween, fetchUsage, gameLabel, owner, passes, scoreLines, seatName, todayOf, type Colour, type Filters, type Kind, type Usage, type UsageGame, type UsageMonth, zoneNote } from './usage';
+import { addDays, clock, colouring, COLOURS, daysBetween, fetchUsage, gameLabel, owner, passes, scoreLines, seatName, todayOf, type Colour, type Filters, type Kind, type Names, type Usage, type UsageGame, type UsageMonth, zoneNote } from './usage';
 
 const dated = (date: string, how: Intl.DateTimeFormatOptions) => new Date(`${date}T12:00:00`).toLocaleDateString('en-GB', how);
 const day = (date: string) => dated(date, { day: 'numeric', month: 'short' });
@@ -90,7 +91,7 @@ function useWidth() {
   return [ref, width] as const;
 }
 
-function Details({ g }: { g: UsageGame }) {
+function Details({ g, names }: { g: UsageGame; names?: Names }) {
   return (
     <>
       <p className="utip__head">
@@ -98,7 +99,7 @@ function Details({ g }: { g: UsageGame }) {
       </p>
       <table className="utip__score">
         <tbody>
-          {scoreLines(g).map((l, i) => (
+          {scoreLines(g, names).map((l, i) => (
             <tr key={i} className={l.won ? 'utip__won' : ''}>
               <td>{l.score}</td>
               <th scope="row">
@@ -114,7 +115,7 @@ function Details({ g }: { g: UsageGame }) {
   );
 }
 
-function Dots({ days, dots }: { days: readonly string[]; dots: readonly Dot[] }) {
+function Dots({ days, dots, names }: { days: readonly string[]; dots: readonly Dot[]; names?: Names }) {
   const [box, width] = useWidth();
   const scroller = useRef<HTMLDivElement>(null);
   const [on, setOn] = useState<number | null>(null);
@@ -218,7 +219,7 @@ function Dots({ days, dots }: { days: readonly string[]; dots: readonly Dot[] })
       )}
       {seen && (
         <div className="utip" ref={tip} role="status">
-          <Details g={seen.g} />
+          <Details g={seen.g} names={names} />
         </div>
       )}
       {!dots.length && <p className="uchart__none">No games like that.</p>}
@@ -227,7 +228,7 @@ function Dots({ days, dots }: { days: readonly string[]; dots: readonly Dot[] })
 }
 
 /** The same games as words, newest first. */
-function List({ games }: { games: readonly UsageGame[] }) {
+function List({ games, names }: { games: readonly UsageGame[]; names?: Names }) {
   return (
     <details className="ulist">
       <summary>List</summary>
@@ -249,8 +250,8 @@ function List({ games }: { games: readonly UsageGame[] }) {
               <tr key={i}>
                 <td>{day(g.date)}{zoneNote(g)}</td>
                 <td>{gameLabel(g.game)}</td>
-                <td>{seatName(owner(g))}</td>
-                <td>{scoreLines(g).map((l) => `${l.who} ${l.score}`).join(', ')}</td>
+                <td>{seatName(owner(g), names)}</td>
+                <td>{scoreLines(g, names).map((l) => `${l.who} ${l.score}`).join(', ')}</td>
                 <td>{g.hands}</td>
                 <td>{g.done ? 'Yes' : 'No'}</td>
                 <td>{g.rules.join(', ')}</td>
@@ -276,7 +277,7 @@ function Games({ data }: { data: Usage }) {
   const hidden = useParam('hide') ?? '';
   const values = { days, site, game, table, finished, rules };
 
-  const colours = useMemo(() => colouring(by, data.games), [by, data]);
+  const colours = useMemo(() => colouring(by, data.games, data.names), [by, data]);
   const { span, dots, shown, counts } = useMemo(() => {
     const today = todayOf(data.at);
     const some = data.games.filter((g) => passes(g, { days, site, game, table, finished, rules }));
@@ -338,17 +339,22 @@ function Games({ data }: { data: Usage }) {
               </button>
             ))}
         </div>
-        <Dots days={span} dots={dots} />
-        <List games={shown} />
+        <Dots days={span} dots={dots} names={data.names} />
+        <List games={shown} names={data.names} />
       </section>
     </>
   );
 }
 
-/** The numbers are made every three hours (usage.yml); an unchanged file is answered without being sent again. */
+/** The numbers are made when a page asks, at most every five minutes (src/live/usageNow.ts). */
 const LOOK_EVERY = 10 * 60_000;
 
 export function UsagePage() {
+  // Left up for days: a newer build comes in by itself, and the view is in the address.
+  const newer = useUpdate();
+  useEffect(() => {
+    if (newer) refreshToUpdate();
+  }, [newer]);
   const [data, setData] = useState<Usage | null | undefined>(undefined);
   useEffect(() => {
     document.title = 'Usage';

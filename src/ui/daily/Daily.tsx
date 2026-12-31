@@ -13,7 +13,7 @@ import { createPortal } from 'react-dom';
 import type { Card } from '../../engine/cards';
 import { suitOf } from '../../engine/cards';
 import { SEATS, type Seat } from '../../engine/hearts';
-import { DAILY_DEALER, moonOf, moonshotOn, openingLog, playMoonshot, POINT_CARDS, pointCards, YOU, type Moonshot } from '../../daily/moonshot';
+import { DAILY_DEALER, moonOf, moonshotOn, openingLog, playMoonshot, POINT_CARDS, pointCards, puzzleAt, PUZZLES, YOU, type Moonshot } from '../../daily/moonshot';
 import { dateOf, dayNumber } from '../../daily/day';
 import { drawCast } from '../../rooms/table';
 import type { Algorithm, GameView, LoggedAction, RoomView } from '../../rooms/protocol';
@@ -23,7 +23,7 @@ import { SideLog } from '../events/EventLog';
 import { heartsEvents } from '../events/hearts';
 import { LineTwo } from '../events/LineTwo';
 import { useLineTwo, useShortNames, useStory } from '../events/useStory';
-import { homeHref } from '../gameList';
+import { gameHref, homeHref } from '../gameList';
 import { Confetti } from '../GameOver';
 import { heartsSpec } from '../games';
 import { ShellFrame, useShell } from '../GameShell';
@@ -64,10 +64,12 @@ function resumed(m: Moonshot, log: LoggedAction[] | null): LoggedAction[] {
   }
 }
 
-export function Daily() {
-  const [day] = useState(dayAsked);
-  const m = useMemo(() => moonshotOn(day), [day]);
-  const [progress, setProgress] = useState<Progress>(() => loadProgress(day, m.seed));
+/** The day's hand, or, given its number, one of the puzzles to share (Moonshots.tsx). */
+export function Daily({ puzzle = null }: { puzzle?: number | null }) {
+  const kind = puzzle === null ? 'day' : 'puzzle';
+  const [day] = useState(() => puzzle ?? dayAsked());
+  const m = useMemo(() => (puzzle === null ? null : puzzleAt(puzzle)) ?? moonshotOn(day), [puzzle, day]);
+  const [progress, setProgress] = useState<Progress>(() => loadProgress(kind, day, m.seed));
   const [log, setLog] = useState<LoggedAction[]>(() => resumed(m, progress.log));
   /** Which try this page is on: a new one is a new table. */
   const [attempt, setAttempt] = useState(0);
@@ -82,9 +84,9 @@ export function Daily() {
   const keep = useCallback(
     (p: Progress) => {
       setProgress(p);
-      saveProgress(day, p);
+      saveProgress(kind, day, p);
     },
-    [day],
+    [kind, day],
   );
   const progressRef = useRef(progress);
   progressRef.current = progress;
@@ -139,6 +141,7 @@ export function Daily() {
       key={attempt}
       net={net}
       day={day}
+      puzzle={puzzle}
       progress={progress}
       done={done}
       goal={goal}
@@ -195,6 +198,7 @@ const nothing = () => {};
 function Try({
   net,
   day,
+  puzzle,
   progress,
   done,
   goal,
@@ -203,6 +207,8 @@ function Try({
 }: {
   net: RoomSeatContext;
   day: number;
+  /** Its number, when it is a puzzle and not a day's. */
+  puzzle: number | null;
   progress: Progress;
   /** The day was shot before this page opened. */
   done: boolean;
@@ -210,7 +216,7 @@ function Try({
   onGoal(open: boolean): void;
   onAgain(): void;
 }) {
-  const shell = useShell('Daily Moonshot');
+  const shell = useShell(puzzle === null ? 'Daily Moonshot' : `Moonshot Puzzle ${puzzle}`);
   const live = useHearts(shell.timing, net);
   nameSeats(SEAT_NAME, COMPASS, net);
   const held = net.puzzle!.held;
@@ -251,20 +257,26 @@ function Try({
   const number = progress.fails.length + (progress.shot || moon !== 'gone' ? 1 : 0);
 
   const home = (
-    <a className="btn btn--quiet" href={homeHref()}>
-      Home
+    <a className="btn btn--quiet" href={puzzle === null ? homeHref() : gameHref('moonshots')}>
+      {puzzle === null ? 'Home' : 'All puzzles'}
     </a>
   );
-  // The words are the owner's (2026-12-29).
+  const onward = puzzle !== null && puzzle < PUZZLES ? puzzle + 1 : null;
+  // The words are the owner's (2026-12-29), a puzzle's without its days.
   const won = progress.fails.length + 1;
-  const attempt = already ? `You already won today on attempt #${won}` : `That was attempt #${moon === 'gone' ? progress.fails.length : won}`;
+  const attempt = already ? `You already won${puzzle === null ? ' today' : ''} on attempt #${won}` : `That was attempt #${moon === 'gone' ? progress.fails.length : won}`;
   const sheet = done || (said && moon === 'shot') ? (
     <>
       <Paper title="You shot the moon!">
         <p className="daily__line">{attempt}</p>
-        <p className="daily__line">A new deal is coming tomorrow</p>
+        {puzzle === null && <p className="daily__line">A new deal is coming tomorrow</p>}
         <div className="daily__go">
-          <button type="button" className="btn btn--primary btn--play" onClick={onAgain}>
+          {onward !== null && (
+            <a className="btn btn--primary btn--play" href={gameHref(`moonshots/${onward}`)}>
+              Next puzzle
+            </a>
+          )}
+          <button type="button" className={onward === null ? 'btn btn--primary btn--play' : 'btn btn--quiet'} onClick={onAgain}>
             Play it again
           </button>
           {home}
@@ -286,7 +298,7 @@ function Try({
       </div>
     </Paper>
   ) : goal ? (
-    <Paper title="Daily Moonshot" date={dateOf(day)}>
+    <Paper title={puzzle === null ? 'Daily Moonshot' : `Moonshot Puzzle ${puzzle}`} date={puzzle === null ? dateOf(day) : undefined}>
       <p className="daily__line daily__line--goal">Shoot the Moon from this deal</p>
       <ul className="daily__rules">
         {['Win by taking every heart and the Q♠', 'Hearts can’t be led until broken', 'There is no J♦ bonus'].map((line) => (

@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { usageProblems } from '../ui/lab/privacy';
 import { colouring, owner, passes, regulars, scoreLines, type Filters } from '../ui/lab/usage';
-import { usageOf, type PulledRecord } from './usage';
+import { numbered, strengthNumbers, usageOf, type PulledRecord } from './usage';
 
 const person = (player?: string) => ({ kind: 'human' as const, ...(player ? { player } : {}) });
 const ai = (difficulty: string) => ({ kind: 'ai' as const, difficulty });
@@ -32,6 +32,27 @@ describe('the usage dashboard', () => {
       ['2026-12-29', 'live', 0],
       ['2026-12-29', 'live', 'me'],
     ]);
+  });
+
+  it('keeps every number when one of the owner’s browsers is enrolled, and gives the first three none', () => {
+    const one = (date: string, player: string, own?: number) => rec(date, [own === undefined ? person(player) : { kind: 'human', player: 'me', own: { code: own, player } }]);
+    const before = numbered([one('2026-11-01', 'A'), one('2026-11-02', 'x', 0), one('2026-11-03', 'B'), one('2026-11-04', 'C')]);
+    expect([...before]).toEqual([['A', 1], ['B', 2], ['C', 3]]);
+    const after = numbered([one('2026-11-01', 'A'), one('2026-11-02', 'x', 0), one('2026-11-03', 'B', 3), one('2026-11-04', 'C')]);
+    expect(after.get('C')).toBe(3);
+  });
+
+  it('gives a newcomer the next number, on whichever site, and moves nobody', () => {
+    const all = [rec('2026-10-01', [person('early')], { channel: undefined }), rec('2026-11-01', [person('live')])];
+    expect([...numbered(all)]).toEqual([['live', 1], ['early', 2]]);
+    const later = [...all, rec('2027-01-02', [person('pre')], { channel: 'pre' }), rec('2027-01-03', [person('new')]), rec('2027-01-04', [person('early')])];
+    expect([...numbered(later)]).toEqual([['live', 1], ['early', 2], ['pre', 3], ['new', 4]]);
+  });
+
+  it('finds the strength dashboard’s players by their rows', () => {
+    const at = (date: string, player: string, ref: string) => rec(date, [{ kind: 'human', player, ref }]);
+    const all = [at('2026-11-01', 'A', 'a-hearts'), at('2026-11-02', 'B', 'b-hearts'), at('2026-11-03', 'B', 'b-spades')];
+    expect(strengthNumbers(all)).toEqual({ 'a-hearts': 1, 'b-hearts': 2, 'b-spades': 2 });
   });
 
   it('counts a month’s browsers, or says the fewest there were where visits were not counted all month', () => {

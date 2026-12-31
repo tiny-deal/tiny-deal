@@ -6,7 +6,7 @@
 import { BASE, shot, until } from '../lib.mjs';
 
 const row = (label, where, elo, half = 30, kind = 'level') => ({ kind, label, where, elo, range: elo === null ? null : [elo - half, elo + half], deals: elo === null ? 0 : 1200, on: elo === null ? null : '2026-12-28' });
-const player = (group, elo, half) => ({ group, elo, range: [elo - half, elo + half], hands: '20 to 49' });
+const player = (group, elo, half, ref) => ({ group, ...(ref ? { ref } : {}), elo, range: [elo - half, elo + half], hands: '20 to 49' });
 const numbers = {
   at: '2026-12-28T22:00:00Z',
   live: { commit: 'abc1234', on: '2026-12-25' },
@@ -19,7 +19,7 @@ const numbers = {
       everyone: { elo: 1060, range: [980, 1130] },
       you: { elo: 1110, range: [700, 1500], hands: 12 },
       people: { hands: 338, regular: 0.28, keepers: 17, enough: 11 },
-      players: [player('top', 1240, 300), player('top', 1200, 200), player('top', 1180, 250), player('middle', 1050, 400), player('middle', 1040, 100), player('middle', 1030, 200), player('bottom', 900, 300), player('bottom', 850, 200), player('bottom', 800, 900)],
+      players: [player('top', 1240, 300, 'a1b2c3d4e5f6'), player('top', 1200, 200, 'b1b2c3d4e5f6'), player('top', 1180, 250), player('middle', 1050, 400), player('middle', 1040, 100), player('middle', 1030, 200), player('bottom', 900, 300), player('bottom', 850, 200), player('bottom', 800, 900)],
     },
     {
       game: 'spades', label: 'Spades', offered: false,
@@ -34,6 +34,7 @@ async function open(browser, viewport, published = true) {
   page.errors = [];
   page.on('pageerror', (e) => page.errors.push(String(e)));
   await page.route('**/lab/strength.json', (r) => (published ? r.fulfill({ json: numbers }) : r.fulfill({ contentType: 'text/html', body: '<!doctype html>' })));
+  await page.route('**/lab/live/usage.json', (r) => r.fulfill({ json: { at: numbers.at, counted: null, months: [], games: [], strength: { a1b2c3d4e5f6: 7, b1b2c3d4e5f6: 8 }, names: { 8: '#1 User' } } }));
   await page.goto(`${BASE}/strength`);
   return page;
 }
@@ -67,6 +68,7 @@ export default {
         const s = await read(page);
         check(`${label}: every level, engine and player has its row, and you once you have a number`, drawn, s.rows);
         check(`${label}: a level not live yet is a ring, one not measured has no dot`, s.rings === 4 && /–\s*$/m.test(s.text), s.rings);
+        check(`${label}: a player has the number the usage page gives them, and one without it their place; a name goes before both`, /Player 7/.test(s.text) && /Top 1/.test(s.text) && /#1 User/.test(s.text) && !/Player 8/.test(s.text), s.text.slice(0, 300));
         check(`${label}: a range past the scale says so`, s.past >= 1, s.past);
         check(`${label}: every dot is on its own row's scale, wide enough to read`, s.astray === 0 && s.narrowest > 100, { astray: s.astray, narrowest: s.narrowest });
         check(`${label}: a row at 1000 stands on the 1000 line`, s.off < 1.5, s.off);

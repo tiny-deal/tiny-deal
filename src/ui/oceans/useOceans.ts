@@ -221,6 +221,7 @@ export function useOceans(timing: Timing, net: RoomSeatContext): OceansControlle
     apply,
     jump,
     dealDelay: timing.aiBid,
+    pace: game.phase === 'handOver' ? timing.dealBeat : timing.aiBid,
   });
   const { runs } = link;
 
