@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * The daily moonshot (docs/daily.md): Home's row leads to it, the goal is said first, a lost try says so and
- * can be tried again, the AIs answer the same cards the same way each time, a reload comes back to the same try, and
+ * can be tried again, one can be given up partway, the AIs answer the same cards the same way each time, a reload comes back to the same try, and
  * the hand's known winning line shoots the moon, and a day won stays won however it is played again. On a phone, and the sheets whole on a small one.
  */
 import { readFileSync } from 'node:fs';
@@ -123,22 +123,43 @@ export default {
     const second = await log(page);
     check('the same cards meet the same answers', second.fails.length === 2 && second.fails[0] === second.fails[1], second);
 
-    // The line the hand is known to be won by.
+    // Given up partway, a card still in the air: the same hand again, whole, and one more attempt.
     await button(page, 'Try again').click();
+    const over = page.getByRole('button', { name: 'Start over' });
+    await until(page, async () => (await playable(page)).length > 0, { tries: 300 });
+    check('nothing to give up before your first card', (await over.count()) === 0);
+    await play(page, lowest, 3);
+    await until(page, async () => (await playable(page)).length > 0, { tries: 300 });
+    await wait(page, 600);
+    const clear = await over.evaluate((e) => {
+      const r = e.getBoundingClientRect();
+      const top = [[2, 2], [r.width - 2, 2], [2, r.height - 2], [r.width - 2, r.height - 2]].every(([x, y]) => e.contains(document.elementFromPoint(r.x + x, r.y + y)));
+      return { top, inside: r.left >= 0 && r.right <= innerWidth };
+    });
+    check('Start over is whole, with no card on it', clear.top && clear.inside, clear);
+    await shot(page, 'daily-start-over');
+    await play(page, lowest, 1);
+    await over.click();
+    const back = await until(page, async () => (await page.locator('.hhand [data-card]').count()) === 13 && (await playable(page)).length > 0, { tries: 300 });
+    check('Start over puts the whole hand back, with no sheet', back && (await paper(page)) === null, await playable(page));
+    const third = await log(page);
+    check('and counts as an attempt', third.fails.length === 3 && !third.shot && /Attempt #4/.test(await page.locator('.strip').innerText()), third);
+
+    // The line the hand is known to be won by.
     const played = await play(page, (cards, n) => (cards.includes(LINE[n]) ? LINE[n] : null));
     const won = await until(page, async () => /You shot the moon!/.test((await paper(page)) ?? ''), { tries: 100 });
     check('its winning line shoots the moon in the browser too', won, { played, of: LINE.length, paper: await paper(page), playable: await playable(page) });
     await wait(page, 1200);
     await shot(page, 'daily-shot');
     if (won) {
-      check('a win says which attempt it was', /That was attempt #3\n/.test(await paper(page)), await paper(page));
+      check('a win says which attempt it was', /That was attempt #4\n/.test(await paper(page)), await paper(page));
       await page.reload();
       await page.waitForSelector('.daily .gameover__paper');
-      check('and stays won after a reload', /You already won today on attempt #3/.test(await paper(page)), await paper(page));
+      check('and stays won after a reload', /You already won today on attempt #4/.test(await paper(page)), await paper(page));
       await button(page, 'Play it again').click();
       await play(page, lowest);
       await until(page, async () => /get all the points/.test((await paper(page)) ?? ''), { tries: 100 });
-      check('a try lost after that leaves it won', /You already won today on attempt #3/.test((await paper(page)) ?? '') && (await log(page)).fails.length === 2, await paper(page));
+      check('a try lost after that leaves it won', /You already won today on attempt #4/.test((await paper(page)) ?? '') && (await log(page)).fails.length === 3, await paper(page));
       await shot(page, 'daily-lost-after');
     }
     check('nothing of it is recorded', !page.sent.some((u) => /solo|record/.test(u)), page.sent);

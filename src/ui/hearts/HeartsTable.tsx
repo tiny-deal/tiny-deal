@@ -14,7 +14,7 @@
  *   its running penalty for the deal, and the queen and the jack get a mark of
  *   their own when they have gone, because those two cards decide the hand.
  */
-import type { CSSProperties } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 import { displaySorted, suitOf, type Card } from '../../engine/cards';
 import { JACK_OF_DIAMONDS, passTarget, QUEEN_OF_SPADES, type Seat } from '../../engine/hearts';
 import { PhaseLabel, Tallies, Tally, TrickPile, TrumpChip } from '../kit/Kit';
@@ -32,6 +32,8 @@ interface Props {
   /** The three cards you have tapped to pass, held by the app. */
   picked: readonly Card[];
   onPick(cards: readonly Card[]): void;
+  /** Something of the caller's by your name, at the table's right edge; it takes no room (daily/Daily.tsx). */
+  corner?: ReactNode;
 }
 
 /** You at the bottom; play goes to your left, so 1 is west, 2 north, 3 east. */
@@ -40,7 +42,7 @@ interface Props {
 const PASS_WORD: Record<string, string> = { left: 'Left', right: 'Right', across: 'Across' };
 const DIRECTION_WORD: Record<string, string> = { left: 'left', right: 'right', across: 'across', hold: 'nobody' };
 
-export function HeartsTable({ c, confirm, picked, onPick }: Props) {
+export function HeartsTable({ c, confirm, picked, onPick, corner }: Props) {
   const { game, shownTrick, event, dealing, undealt } = c;
   // Choosing your three is open to you the whole time the pass is, not only on your turn.
   const passing = c.choosing;
@@ -239,6 +241,7 @@ export function HeartsTable({ c, confirm, picked, onPick }: Props) {
         children: (
           <>
             {seatLabel(YOU)}
+            {corner}
             {t.yourHand({
               className: 'hand hhand',
               style: { '--turn-time': `${Math.round(timing.settle * 1.2)}ms` } as CSSProperties,

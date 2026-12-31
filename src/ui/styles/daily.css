@@ -41,6 +41,25 @@
   color: var(--card-black);
 }
 
+/* Giving a try up: at the right of your name's line, over the fan's low end and clear of the action row's words. It
+   comes with your first card and takes no room, so nothing moves for it; a finger gets a little more than is drawn. */
+.htable .kit4__you {
+  position: relative;
+}
+.daily__over {
+  position: absolute;
+  /* The hand's own box, empty here, lies under it. */
+  z-index: 1;
+  right: 0;
+  top: 0;
+  min-height: 36px;
+}
+.daily__over::after {
+  content: '';
+  position: absolute;
+  inset: -6px -8px -4px;
+}
+
 /* Home's row: its door, over the search. */
 .splash__daily {
   display: flex;

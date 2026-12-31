@@ -92,6 +92,8 @@ export function Daily({ puzzle = null }: { puzzle?: number | null }) {
   progressRef.current = progress;
   const logRef = useRef(log);
   logRef.current = log;
+  const attemptRef = useRef(attempt);
+  attemptRef.current = attempt;
 
   // Kept as it goes, and counted the moment it is decided: a reload can't take a lost try back. A day already shot
   // stays as it was, however often its hand is played again.
@@ -104,8 +106,9 @@ export function Daily({ puzzle = null }: { puzzle?: number | null }) {
     }
   }, [moon, state, log, keep]);
 
-  const append = useCallback(async (seat: number, action: unknown, index: number, _game: number, by?: Algorithm) => {
-    if (index !== logRef.current.length) return false;
+  const append = useCallback(async (seat: number, action: unknown, index: number, game: number, by?: Algorithm) => {
+    // An answer to a try since given up is no part of this one.
+    if (game !== attemptRef.current || index !== logRef.current.length) return false;
     logRef.current = [...logRef.current, { index, seat, action, ...(by ? { by } : {}) }];
     setLog(logRef.current);
     return true;
@@ -114,9 +117,17 @@ export function Daily({ puzzle = null }: { puzzle?: number | null }) {
   const again = useCallback(() => {
     logRef.current = opening(m);
     setLog(logRef.current);
-    setAttempt((n) => n + 1);
+    attemptRef.current += 1;
+    setAttempt(attemptRef.current);
     setDone(false);
   }, [m]);
+
+  /** Given up partway: an attempt like any other lost, and straight on to the next. */
+  const startOver = useCallback(() => {
+    const p = progressRef.current;
+    keep(p.shot ? { ...p, log: null } : { ...p, fails: [...p.fails, pointCards(state)], log: null });
+    again();
+  }, [keep, again, state]);
 
   const held = goal || done || moon !== 'on';
   const net = useMemo<RoomSeatContext>(() => {
@@ -147,6 +158,7 @@ export function Daily({ puzzle = null }: { puzzle?: number | null }) {
       goal={goal}
       onGoal={setGoal}
       onAgain={again}
+      onStartOver={startOver}
     />
   );
 }
@@ -204,6 +216,7 @@ function Try({
   goal,
   onGoal,
   onAgain,
+  onStartOver,
 }: {
   net: RoomSeatContext;
   day: number;
@@ -215,6 +228,8 @@ function Try({
   goal: boolean;
   onGoal(open: boolean): void;
   onAgain(): void;
+  /** Give this try up and begin the next. */
+  onStartOver(): void;
 }) {
   const shell = useShell(puzzle === null ? 'Daily Moonshot' : `Moonshot Puzzle ${puzzle}`);
   const live = useHearts(shell.timing, net);
@@ -256,6 +271,12 @@ function Try({
   // The try being played, or, once it is decided, the one it was.
   const number = progress.fails.length + (progress.shot || moon !== 'gone' ? 1 : 0);
 
+  // From your first card until the try is decided: one tap, nothing asked, as the hand can always be tried again.
+  const startOver = !held && game.hands[YOU].length < 13 && (
+    <button type="button" className="btn daily__over" onClick={onStartOver}>
+      Start over
+    </button>
+  );
   const home = (
     <a className="btn btn--quiet" href={puzzle === null ? homeHref() : gameHref('moonshots')}>
       {puzzle === null ? 'Home' : 'All puzzles'}
@@ -335,7 +356,7 @@ function Try({
         log={<HeartsLog game={game} story={story} names={names} />}
         deal={{ what: 'game', seed: game.seed, link: '' }}
       >
-        <HeartsTable c={c} confirm={needsConfirm(shell.prefs.confirmPlays)} picked={[]} onPick={nothing} />
+        <HeartsTable c={c} confirm={needsConfirm(shell.prefs.confirmPlays)} picked={[]} onPick={nothing} corner={startOver} />
       </ShellFrame>
       {sheet}
     </>
