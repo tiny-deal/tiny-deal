@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * The TV page's function (infra/site.yaml, LiveFunction; ADR 0020): answers `/lab/live/now.json`, `/lab/live/usage.json` for the usage
- * dashboard, and
- * `/lab/live/<key>.json` for one of its games, which only the pre-release site's CloudFront may ask for, behind its lock. It can read the two tables and their streams and write
+ * dashboard, `/lab/live/costs.json` for the costs dashboard (ADR 0022), and
+ * `/lab/live/<key>.json` for one of its games, which only the pre-release site's CloudFront may ask for, behind its lock. It can read the two tables, their streams and the bill, and write
  * nothing. Bundled by `npm run live:build`; shipped by deploy.yml.
  */
 import { createHash } from 'node:crypto';
@@ -13,6 +13,8 @@ import { dynamoStore } from '../rooms/dynamo';
 import { nodeIds } from '../rooms/ids';
 import type { StoredRecord } from '../rooms/records';
 import { dynamoRecordsStore } from '../rooms/recordsDynamo';
+import { awsBill } from './bill';
+import { costsNow } from './costs';
 import { liveFeed, type Change, type LiveSource } from './feed';
 import { usageNow, type Item } from './usageNow';
 import { follow } from './stream';
@@ -94,13 +96,17 @@ const usage = usageNow({
   ref,
   nameOf,
 });
+const costs = costsNow(awsBill());
 const HEADERS = { 'content-type': 'application/json', 'cache-control': 'no-store' };
-const answer = (statusCode: number, body: unknown) => ({ statusCode, headers: HEADERS, body: JSON.stringify(body) });
+/** Reading the bill costs money, so CloudFront keeps this one for a week, behind the lock like the rest (infra/site.yaml). */
+const FOR_A_WEEK = { ...HEADERS, 'cache-control': 'max-age=0, s-maxage=604800' };
+const answer = (statusCode: number, body: unknown, headers = HEADERS) => ({ statusCode, headers, body: JSON.stringify(body) });
 
 export async function handler(event: { rawPath?: string }) {
   try {
     const what = /^\/lab\/live\/([A-Za-z0-9]+)\.json$/.exec(event.rawPath ?? '')?.[1];
     if (what === 'usage') return answer(200, await usage(Date.now()));
+    if (what === 'costs') return answer(200, await costs(Date.now()), FOR_A_WEEK);
     if (what === 'now') return answer(200, await live.now(Date.now()));
     const game = what ? await live.replay(what, Date.now()) : null;
     return game ? answer(200, game) : answer(410, { error: 'no such game' });

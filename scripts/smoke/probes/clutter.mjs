@@ -61,11 +61,10 @@ export default {
       check(`${label}: and clear of every other hand`, !!puck && backs.every((hand, i) => i === mine || hand.every((c) => !meets(c, puck))), puck);
       const bids = await page.evaluate(() =>
         [...document.querySelectorAll('.kit5__pile')].map((p) => {
-          const r = p.getBoundingClientRect();
           const c = p.querySelector('.osbid')?.getBoundingClientRect();
-          // Centred on the stack, not the empty place: each trick under it lifts it with the pile (round 8, --pile-lift).
-          const lift = Number(getComputedStyle(p).getPropertyValue('--pile-lift')) || 0;
-          const [dx, dy] = c ? [(c.left + c.right) / 2 - (r.left + r.right) / 2 - lift * 0.6, (c.top + c.bottom) / 2 - (r.top + r.bottom) / 2 + lift * 0.8] : [99, 99];
+          // Centred on the stack's top card, or on the empty place before there is one.
+          const r = ([...p.querySelectorAll('.kit-pile__card')].at(-1) ?? p).getBoundingClientRect();
+          const [dx, dy] = c ? [(c.left + c.right) / 2 - (r.left + r.right) / 2, (c.top + c.bottom) / 2 - (r.top + r.bottom) / 2] : [99, 99];
           return Math.abs(dx) < 2 && Math.abs(dy) < 2;
         }),
       );

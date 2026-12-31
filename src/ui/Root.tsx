@@ -28,6 +28,7 @@ const StrengthPage = lazy(() => import('./lab/StrengthPage').then((m) => ({ defa
 const Daily = lazy(() => import('./daily/Daily').then((m) => ({ default: m.Daily })));
 const Moonshots = lazy(() => import('./daily/Moonshots').then((m) => ({ default: m.Moonshots })));
 const TvPage = lazy(() => import('./lab/TvPage').then((m) => ({ default: m.TvPage })));
+const CostsPage = lazy(() => import('./lab/CostsPage').then((m) => ({ default: m.CostsPage })));
 const UsagePage = lazy(() => import('./lab/UsagePage').then((m) => ({ default: m.UsagePage })));
 // So is the pretend friend, which only a pre-release tab that asked for one ever fetches (friend/mode.ts).
 const FriendPanel = lazy(() => import('./friend/FriendPanel').then((m) => ({ default: m.FriendPanel })));
@@ -91,6 +92,7 @@ export function Root() {
     return FEATURES.lab && pathIs('tv');
   });
   const [usage] = useState(() => FEATURES.lab && pathIs('usage'));
+  const [costs] = useState(() => FEATURES.lab && pathIs('costs'));
   if (lab)
     return (
       <Suspense fallback={null}>
@@ -120,6 +122,12 @@ export function Root() {
     return (
       <Suspense fallback={null}>
         <UsagePage />
+      </Suspense>
+    );
+  if (costs)
+    return (
+      <Suspense fallback={null}>
+        <CostsPage />
       </Suspense>
     );
   if (moonshots)

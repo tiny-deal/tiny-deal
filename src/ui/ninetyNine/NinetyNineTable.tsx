@@ -161,7 +161,7 @@ export function NinetyNineTable({ c, confirm, picked, onPick }: Props) {
       <div className={`nnspot nnspot--pile-${seat}`} data-anchor={`pile-${seat}`} aria-label={`${SEAT_NAME[seat]} tricks`}>
         {pile.length > 0 && <TrickPile tricks={pile} hidden={hidden} />}
         {!ended && !gathered && (pile.length > 0 || laid) && (
-          <Tallies lift={pile.length}>
+          <Tallies on={pile}>
             <Tally value={chip.text} label={chip.title} />
           </Tallies>
         )}

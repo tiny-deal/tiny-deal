@@ -100,7 +100,7 @@
 
 /* A count on the pile it counts sits on the pile's top card, which rides up and right of its box as the pile grows. */
 .kit5__pile .osbid {
-  translate: calc(-50% + var(--pile-lift, 0) * 0.6px) calc(-50% - var(--pile-lift, 0) * 0.8px);
+  translate: calc(-50% + var(--pile-x)) calc(-50% + var(--pile-y));
 }
 
 /* Made and missed are said by the ink, not by a tinted chip. */

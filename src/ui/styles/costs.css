@@ -1,0 +1,140 @@
+/* SPDX-License-Identifier: AGPL-3.0-or-later */
+/* The costs dashboard (docs/lab-dashboard.md, Costs), on the usage dashboard's page and colours (usage.css), in its order. */
+.ctiles {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+.ctile {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 4px;
+}
+.ctile__label {
+  color: var(--text-dim);
+  font: var(--type-meta);
+}
+.ctile__amount {
+  font-size: 2rem;
+  font-weight: 600;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+
+.ckey {
+  flex: none;
+}
+.clegend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+}
+.clegend__line {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font: var(--type-meta);
+}
+
+/* The one line that can be left out: the usage legend's switch, its padding hung outside so it lines up. */
+.clegend__switch {
+  margin: 0 -6px;
+}
+
+.cbars {
+  display: flex;
+  gap: 2px;
+  margin: 12px 0 0;
+  padding: 0;
+  overflow-x: auto;
+  list-style: none;
+}
+.cbars__month {
+  display: flex;
+  flex: 1 0 4rem;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  max-width: 7rem;
+}
+.cbars__total {
+  font: var(--type-label);
+  font-variant-numeric: tabular-nums;
+}
+.cbars__bar {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  width: 2.5rem;
+  margin: 4px 0;
+  overflow: hidden;
+  border-radius: 4px 4px 0 0;
+}
+.cbars__part {
+  flex: none;
+  min-height: 1px;
+}
+.cbars__part--1 { background: var(--c1); }
+.cbars__part--2 { background: var(--c2); }
+.cbars__part--3 { background: var(--c3); }
+.cbars__part--4 { background: var(--c4); }
+.cbars__part--5 { background: var(--c5); }
+.cbars__name {
+  /* Two lines, whether or not it has the second, so every bar stands on one floor. */
+  height: 2.8em;
+  line-height: 1.4;
+  color: var(--text-dim);
+  font-size: 0.75rem;
+  text-align: center;
+}
+.cbars__sofar {
+  display: block;
+}
+
+.costs .dpanel {
+  overflow-x: auto;
+}
+.ctable td:first-child,
+.cnames td:first-child {
+  white-space: nowrap;
+}
+.ctable .ckey {
+  margin-right: 5px;
+}
+.ctable__none {
+  color: var(--text-dim);
+}
+.ctable__total {
+  font-weight: 600;
+}
+.cnote {
+  margin: 8px 0 0;
+  color: var(--text-dim);
+  font: var(--type-meta);
+}
+
+@media (max-width: 640px) {
+  /* The dots alone: the chart above says what they are, and a screen reader still hears it. */
+  .ctable__label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .ctable .ckey {
+    margin-right: 0;
+  }
+  .ctable td,
+  .ctable th {
+    padding-inline: 3px;
+    font-size: 0.8125rem;
+  }
+  .ctiles {
+    gap: 8px;
+  }
+  .ctile__amount {
+    font-size: 1.375rem;
+  }
+}

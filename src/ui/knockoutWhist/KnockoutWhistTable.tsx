@@ -153,7 +153,7 @@ export function KnockoutWhistTable({ c, confirm }: { c: KnockoutWhistController;
       <>
         <TrickPile tricks={won} hidden={hidden} />
         {won.length > 0 && (
-          <Tallies lift={won.length}>
+          <Tallies on={won}>
             <Tally value={won.length} label={`${won.length} trick${won.length === 1 ? '' : 's'}`} />
           </Tallies>
         )}

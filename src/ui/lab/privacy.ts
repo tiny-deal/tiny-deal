@@ -370,6 +370,20 @@ export function usageProblems(usage: unknown, options: PrivacyOptions = {}): str
 }
 
 /**
+ * The costs dashboard (docs/lab-dashboard.md, Costs; ADR 0022): the project's own costs, behind the pre-release site's
+ * lock and never in the repository. The account's other projects are left out before this.
+ */
+export const COSTS_SHAPE: Shape = {
+  at: 'string',
+  months: [{ month: 'string', lines: { domains: 'number', compute: 'number', dns: 'number', site: 'number', lookups: 'number' } }],
+  domains: [{ name: 'string', paid: 'number', from: 'string', to: 'string' }],
+  unplaced: [{ service: 'string', amount: 'number' }],
+};
+
+/** Everything wrong with the costs dashboard's numbers; they are not answered unless this is empty. */
+export const costProblems = (costs: unknown): string[] => shapeProblems(costs, COSTS_SHAPE, {});
+
+/**
  * The TV page (docs/lab-dashboard.md, TV; ADR 0020): a usage row for each game of the last day, with when it was
  * last heard from, to the minute, and the tables open now by their game and how many are at them. No record id, room
  * code or name. A game's moves are answered apart, by its key, once it has finished or been left (src/live/feed.ts).

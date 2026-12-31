@@ -50,7 +50,7 @@ export function SpadesTable({ c, confirm }: { c: SpadesController; confirm: bool
         <TrickPile tricks={won} hidden={t.hidden} />
         {chip && (
           <div data-bid={seat}>
-            <Tallies lift={won.length}>
+            <Tallies on={won}>
               <Tally value={chip.text} label={chip.title} />
             </Tallies>
           </div>

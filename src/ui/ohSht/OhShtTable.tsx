@@ -19,14 +19,14 @@
  *   forbidden one is shown, faded, and refused. A seat's bid chip carries its tricks over its bid once it
  *   has won one (NN's convention, *1 / 2*), and its result at the hand's end (*Made 2*).
  */
-import { useEffect, useState, type CSSProperties } from 'react';
+import { useEffect, useState } from 'react';
 import { displaySorted, type Card } from '../../engine/cards';
 import { trumpOf, type Seat } from '../../engine/ohSht';
 import { CardView } from '../CardView';
 import { useTrumpFirst } from '../handSort';
 import { bidChip } from '../kit/bidChip';
 import { ArcColumn, ArcTable, ArcTrick } from '../kit/ArcTable';
-import { Pack, PhaseLabel, TrickPile, TrumpChip } from '../kit/Kit';
+import { onTopOf, Pack, PhaseLabel, TrickPile, TrumpChip } from '../kit/Kit';
 import { cardsPlayed, trickView, wonTricks } from '../kit/trickView';
 import { useTrickEvents, useTrickTable } from '../kit/useTrickTable';
 import { bidOutcome } from './narration';
@@ -181,7 +181,7 @@ export function OhShtTable({ c, confirm }: Props) {
       className={`kit5__pile ${seat === YOU ? 'kit5__pile--you' : ''}`}
       data-anchor={`pile-${seat}`}
       aria-label={`${SEAT_NAME[seat]} tricks`}
-      style={{ '--pile-lift': gathered ? 0 : Math.max(0, pileOf(seat).length - 1) } as CSSProperties}
+      style={onTopOf(gathered ? [] : pileOf(seat))}
     >
       {!gathered && <TrickPile tricks={pileOf(seat)} hidden={hidden} />}
       {bidOf(seat)}

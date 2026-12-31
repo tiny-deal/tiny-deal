@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { useLayoutEffect, useState, type CSSProperties } from 'react';
-import { displayOrder, rankOf, SPADES_FIRST, SUIT_SYMBOL, suitOf, type Card, type Suit } from '../../engine/cards';
+import { cardName, displayOrder, rankOf, SPADES_FIRST, SUIT_SYMBOL, suitOf, type Card, type Suit } from '../../engine/cards';
 import {
   callableSuits,
   canPass,
@@ -203,7 +203,7 @@ export function EuchreTable({ c, confirm }: Props) {
       <div className={`kit4__place kit4__place--${POSITION[seat]}`} data-anchor={`place-${seat}`} aria-label={`${SEAT_NAME[seat]} tricks`}>
         {pile.length > 0 && <TrickPile tricks={pile} hidden={hidden} />}
         {pile.length > 0 && (
-          <Tallies lift={pile.length}>
+          <Tallies on={pile}>
             <Tally value={pile.length} label={`${pile.length} trick${pile.length === 1 ? '' : 's'}`} />
           </Tallies>
         )}
@@ -311,7 +311,7 @@ export function EuchreTable({ c, confirm }: Props) {
           {bidding && !undealt && upcardTurn === 'up' && (
             <PhaseLabel
               main="Choosing Trump"
-              note={game.phase === 'bid1' ? `${SUIT_SYMBOL[suitOf(game.upcard)]} into dealer's hand or pass` : 'Call suit or pass'}
+              note={game.phase === 'bid1' ? `${cardName(game.upcard)} into dealer's hand or pass` : 'Call suit or pass'}
             />
           )}
           {([2, 1, 3, 0] as Seat[]).map((seat) => place(seat))}

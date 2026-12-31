@@ -20,7 +20,7 @@ const STEPS = [
   ['hearts', 58, /^Passing Right\nTo \S/],
   ['hearts', 115, /^Passing Across\nTo \S/],
   ['hearts', 8, null],
-  ['euchre', 0, /^Choosing Trump\n♥ into dealer's hand or pass$/],
+  ['euchre', 0, /^Choosing Trump\n9♥ into dealer's hand or pass$/],
   ['euchre', 97, /^Choosing Trump\nCall suit or pass$/],
   ['euchre', 76, null],
   ['ninety-nine', 0, /^Sealing Bids\nBid the exact number of tricks you will take$/],

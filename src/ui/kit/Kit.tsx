@@ -73,10 +73,10 @@ export function PhaseLabel({ main, note, more }: { main: string; note?: ReactNod
  * the trump chip, the number in its suit's ink: *4♥*, *13 Q♠*, *−10 J♦*, or a
  * plain count, *2*, or tricks over a known bid, *2 / 3*.
  */
-/** `lift`: the tricks under it, so the stack sits on the pile's top card as it rides up the pile. */
-export function Tallies({ children, lift = 0 }: { children: ReactNode; lift?: number }) {
+/** `on`: the pile it counts, so the stack is centred on that pile's top card, wherever the pile has carried it. */
+export function Tallies({ children, on = [] }: { children: ReactNode; on?: readonly (readonly Card[])[] }) {
   return (
-    <div className="kit-tallies" style={lift ? ({ '--pile-lift': Math.max(0, lift - 1) } as CSSProperties) : undefined}>
+    <div className="kit-tallies" style={onTopOf(on)}>
       {children}
     </div>
   );
@@ -256,6 +256,19 @@ export function jitter(k: number, n: number): number {
 }
 
 /**
+ * Where card `j` of trick `ti` lies in a won pile, in the pile's own terms. The stylesheet alone turns it into a
+ * distance (kit.css, *Won tricks*), for the cards and for whatever is centred on them.
+ */
+function inPile(ti: number, j: number): CSSProperties {
+  return { '--ti': ti, '--j': j } as CSSProperties;
+}
+
+/** The place of a pile's top card, for a chip laid on it. An empty pile's is the middle of its spot. */
+export function onTopOf(pile: readonly (readonly Card[])[]): CSSProperties {
+  return inPile(Math.max(0, pile.length - 1), Math.max(0, (pile[pile.length - 1]?.length ?? 0) - 1));
+}
+
+/**
  * A place's won tricks, face down: squared up, each trick crossed on the one
  * under it so they can be counted.
  */
@@ -271,7 +284,7 @@ export function TrickPile({ tricks, hidden }: { tricks: readonly (readonly Card[
             key={c}
             className={`kit-pile__card ${hidden?.has(c) ? 'card--ghost' : ''} ${ti * t.length + j < (hidden?.has(c) ? all : down) - 2 ? 'kit-flat' : ''}`}
             data-card={c}
-            style={{ '--ti': ti, '--j': j, '--cross': ti % 2 } as CSSProperties}
+            style={{ ...inPile(ti, j), '--cross': ti % 2 } as CSSProperties}
           >
             <CardBack size="mini" />
           </span>

@@ -77,6 +77,12 @@
   height: calc(var(--index-name-line) + 7px);
 }
 
+/* A person's one line fills its two-line box less the padding, so the name lands on the middle of the paper and the
+   ring, which are drawn there: the index line's height above, meant for an AI's first line, hung it off the top. */
+:root[data-texture='wood'] .felt .table .kit-name--two > .kit-name__text:not(.kit-name__text--ai) {
+  line-height: calc(var(--name2-h) - 2px);
+}
+
 /* The seat owns the paper, steady for the seat. */
 :root[data-surface='charcoal'] .felt .table .kit-name__text[data-seat='1'] {
   --sticky-paper: #bcd8e5;

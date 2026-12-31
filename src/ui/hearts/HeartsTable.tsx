@@ -152,7 +152,7 @@ export function HeartsTable({ c, confirm, picked, onPick, corner }: Props) {
     const jack = game.rules.jack && cards.includes(JACK_OF_DIAMONDS);
     if (hearts === 0 && !cards.includes(QUEEN_OF_SPADES) && !jack) return null;
     return (
-      <Tallies lift={pile.length}>
+      <Tallies on={pile}>
         {hearts > 0 && <Tally value={hearts} suit="H" label={`${hearts} heart${hearts === 1 ? '' : 's'}`} />}
         {cards.includes(QUEEN_OF_SPADES) && <Tally value={13} rank="Q" suit="S" label="the queen of spades: 13" />}
         {jack && <Tally value="−10" rank="J" suit="D" label="the jack of diamonds: −10" />}

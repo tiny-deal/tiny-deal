@@ -27,6 +27,7 @@ running and re-run the suite quickly.
 | `bower` | Euchre in four colours: the left bower takes trump's colour |
 | `brand` | The tab icon, the manifest, the link preview and the wordmark |
 | `canvas`     | The fixed canvas: no region on the table ever moves |
+| `centred` | A person's name is centred on its label, and a count on its pile, in every game on every kind of table |
 | `choices`    | Every surface, back, ink, face and colouring is drawn as asked, and your sheet changes the look live |
 | `clutter` | Oh Sh*t at its most crowded, on a Pixel 7 and a small phone |
 | `daily` | The daily moonshot: Home's row, the goal, every hand face up and readable, a lost try and trying again, the same answers to the same cards, a reload mid-try, and the known winning line winning in the browser; and the puzzles by number |
@@ -90,6 +91,7 @@ running and re-run the suite quickly.
 | `watch` | Watching the AIs play at your own table |
 | `strength` | The strength dashboard, on made-up numbers, at desktop and phone widths |
 | `usage` | The usage dashboard, on made-up numbers, at desktop and phone widths |
+| `costs` | The costs dashboard, on made-up numbers, at desktop and phone widths |
 | `tv` | The TV page: empty until somebody plays, their hands as they come in, the queue, a click that picks a game, and coming back after a lost connection |
 | `whole` | Every game, through its reference match, on three screens and every surface, and with the longest names: no name, chip, label, button or score is cut off or covered, no name or label crosses a card, every button that is on and every playable card has room for a finger |
 | `whisthard` | German Whist's Hard plays a whole deal on the beat |

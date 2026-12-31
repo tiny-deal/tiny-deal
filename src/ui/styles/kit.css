@@ -1087,12 +1087,21 @@ button.kit-name__text:focus-visible {
   translate: -50% -50%;
 }
 
+/* How far up and right a card has ridden from the pile's middle: said once, for the card and for the chip centred on
+   it, which drifted off the pile when each had its own numbers. */
+.kit-pile__card,
+.kit-tallies,
+.kit5__pile .osbid {
+  --pile-x: calc(var(--ti, 0) * 0.3px + var(--j, 0) * 0.5px);
+  --pile-y: calc(var(--ti, 0) * -0.45px - var(--j, 0) * 0.4px);
+}
+
 /* A won pile is one packet: the cards nearly squared, crosswise tricks still crosswise. */
 .kit-pile__card {
   position: absolute;
   inset: 0;
   rotate: calc(var(--cross) * 90deg);
-  translate: calc(var(--ti) * 0.3px + var(--j) * 0.5px) calc(var(--ti) * -0.45px - var(--j) * 0.4px);
+  translate: var(--pile-x) var(--pile-y);
 }
 
 /* Every seat's tricks lie on its own left, so a pile is never mistaken for the neighbour's: yours toward
@@ -1479,7 +1488,7 @@ button.kit-name__text:focus-visible {
   position: relative;
 }
 .kit-tallies {
-  translate: calc(-50% + var(--pile-lift, 0) * 0.6px) calc(-50% - var(--pile-lift, 0) * 0.8px);
+  translate: calc(-50% + var(--pile-x)) calc(-50% + var(--pile-y));
 }
 
 /* One HUD chip: every chip on the felt is card stock with a thin dark edge, so it reads over the felt, a back or a
