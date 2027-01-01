@@ -78,11 +78,12 @@ export function SpadesTable({ c, confirm }: { c: SpadesController; confirm: bool
       </div>
     );
 
-  /** What your turn is to do: your own nil to keep, else what the two of you still need. */
+  /** What your turn is to do: your own nil to keep, else what you and your partner still need. */
   const note = () => {
     if (game.bids[YOU] === 0 && game.tricksWon[YOU] === 0) return 'take none';
     const need = needed(0, game);
-    return need > 0 ? `you two need ${need}` : 'bid made';
+    if (need <= 0) return 'bid made';
+    return <>You &amp; <span className="spades-partner">{SEAT_NAME[2]}</span> need {need}</>;
   };
 
   return (

@@ -48,7 +48,6 @@ export type TableEvent =
   | { kind: 'deal'; dealer: Seat }
   /** A seat has set its three cards aside. */
   | { kind: 'bid'; seat: Seat; cards: readonly Card[] | null }
-  | { kind: 'offer'; seat: Seat; text: string }
   | { kind: 'play'; seat: Seat; card: Card }
   | { kind: 'sweep'; winner: Seat; plays: readonly TrickPlay[] };
 
@@ -92,12 +91,6 @@ export interface NinetyNineController {
   record?: RecordSoFar<Action>;
 }
 
-function offerText(action: Action, seat: Seat): string {
-  if (action.type === 'decline') return 'pass';
-  if (action.type === 'offer') return action.declaration === 'reveal' ? 'reveals' : 'declares';
-  return SEAT_NAME[seat];
-}
-
 const RULES: TrickRules<NinetyNineState, Action, TableEvent, NinetyNineTrick, NinetyNineView> = {
   key: 'ninety-nine',
   spec: ninetyNineSpec,
@@ -110,18 +103,10 @@ const RULES: TrickRules<NinetyNineState, Action, TableEvent, NinetyNineTrick, Ni
   easy: (view, rng) => easyNinetyNine.act(view, rng),
   // With no premium bids, the first lead follows the bids: they are down before it.
   aiDelay: (g, t) => (g.phase === 'play' && (g.rules.premium !== 'off' || g.tricks.length > 0 || g.trick.length > 0) ? t.aiPlay : t.aiBid),
-  said(_prev, next, action, seat, { emit }) {
-    const at = seat as Seat;
-    // A bid is said as it is confirmed, which may be before the engine has it (useLaidBids).
-    if ((action.type === 'offer' || action.type === 'decline') && next.phase !== 'declare') {
-      // The answers are heard together, once the last is in (the owner's ruling, 2026-10-16).
-      for (const o of next.offers) {
-        const said: Action = o.declaration === null ? { type: 'decline' } : { type: 'offer', declaration: o.declaration };
-        emit({ kind: 'offer', seat: o.seat, text: offerText(said, o.seat) });
-      }
-    } else if (action.type === 'play') {
-      emit({ kind: 'play', seat: at, card: action.card });
-    }
+  said(_prev, _next, action, seat, { emit }) {
+    // A bid is said as it is confirmed, which may be before the engine has it (useLaidBids). An answer to the premium
+    // moves no card, so it is no event of the table's: the log and the declarer's chip say it.
+    if (action.type === 'play') emit({ kind: 'play', seat: seat as Seat, card: action.card });
   },
   sweep: (trick, _prev, { emit }) => emit({ kind: 'sweep', winner: trick.winner, plays: trick.plays }),
 };

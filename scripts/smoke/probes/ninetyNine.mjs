@@ -88,6 +88,19 @@ export default {
       check('while bidding goes on a chip says the bid: yours to you, the others’ not', /^Bid \d$/.test(sealed[0] ?? '') && sealed.slice(1).every((c) => c === 'Bid ?'), sealed);
       const gold = await page.evaluate(() => [...document.querySelectorAll('.nnaction .btn--primary')].map((b) => b.textContent.trim()));
       check('Pass is gold, and Declare and Reveal are not', gold.length === 1 && gold[0] === 'Pass', gold);
+      // An answer moves no card: between it and the first card down, nobody's three are thrown again (a pass once
+      // repeated the last seat's bid). Watched every frame, from once the bids are all down: a bid is three at once.
+      const still = await until(page, async () => (await page.locator('.flight').count()) === 0);
+      await page.evaluate(() => {
+        window.__answers = { most: 0, led: false };
+        const tick = () => {
+          const a = window.__answers;
+          a.most = Math.max(a.most, document.querySelectorAll('.flight').length);
+          a.led = document.querySelectorAll('.nntrick .card:not(.card--ghost)').length > 0 || document.querySelectorAll('.nnhand .card--playable').length > 0;
+          if (!a.led) requestAnimationFrame(tick);
+        };
+        tick();
+      });
       // Take the declaration: it names no suit, and the deal's trump stands (the owner, 2026-10-21).
       await page.locator('.nnaction .btn', { hasText: 'Declare' }).first().click();
       await wait(page, 200);
@@ -95,6 +108,10 @@ export default {
       // Your bid's chip, tricks over bid, on your empty pile from the first lead (the owner, 2026-10-24).
       const chip = await until(page, async () => /^0 \/ \d$/.test(await page.evaluate(() => document.querySelector('[data-anchor="pile-0"] .tally')?.innerText.trim() ?? '')), { tries: 60 });
       check('your bid’s chip sits on your empty pile', chip);
+      // You lead this deal, or a card is led to you.
+      const led = await until(page, () => page.evaluate(() => window.__answers.led), { tries: 120 });
+      const answers = await page.evaluate(() => window.__answers);
+      check('answering the premium throws nobody’s bid again', still && led && answers.most < 3, { still, ...answers });
       check('and the first deal still has no trump', (await state(page)).trump === 'none', (await state(page)).trump);
     }
 

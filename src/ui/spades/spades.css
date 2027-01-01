@@ -71,3 +71,14 @@
   font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
+
+/* Your partner's name in your turn's cue. The cue is one line, and the number ends it, so a name too long for a phone
+   gives way, in an ellipsis: the rest of the line is under 13rem. */
+.spades-partner {
+  display: inline-block;
+  max-width: calc(100cqw - 13rem);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  vertical-align: bottom;
+}

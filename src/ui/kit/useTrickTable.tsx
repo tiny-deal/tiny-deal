@@ -345,8 +345,11 @@ export function useTrickEvents<Ev extends { kind: string }>(t: TrickTable, { eve
   posed?: boolean;
   /** The deal has started: set the game's own pieces for it, and say how it goes. */
   deal(e: Extract<Ev, { kind: 'deal' }>, seq: number): DealPlan;
-  /** Every event that is not a play, a sweep or a deal. */
-  own?(e: Own<Ev>, seq: number): void;
+  /**
+   * Every event that is not a play, a sweep or a deal. A property, not a method, so the compiler refuses a handler that
+   * takes only some of them: written as a method, one for bids alone was let through and threw a bid for every pass too.
+   */
+  own?: (e: Own<Ev>, seq: number) => void;
 }) {
   useLayoutEffect(() => {
     if (!event) return;

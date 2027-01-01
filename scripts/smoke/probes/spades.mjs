@@ -82,6 +82,18 @@ export default {
       });
       check(`${name}, crowded: whether spades are broken is clear of everything`, clear.length === 0, clear);
       await shot(page, `spades-${name}-crowded`);
+      // The cue names your partner, and the longest name a room allows leaves it one line, number and all.
+      for (const [names, partner] of [['', 'Theresa'], ['&names=long', 'Maximiliana Wolfenbarger']]) {
+        await page.goto('about:blank');
+        await page.goto(`${BASE}/spades?stage=replay${names}#${stepOf('You trump in')}`);
+        await page.waitForSelector('.spades-partner');
+        const cue = await page.evaluate(() => {
+          const e = document.querySelector('.kit__actions .status__text');
+          const [r, row] = [e.getBoundingClientRect(), e.parentElement.getBoundingClientRect()];
+          return { text: e.textContent, fits: r.left >= row.left && r.right <= row.right && r.height < 30, cut: ((p) => p.scrollWidth > p.clientWidth)(e.querySelector('.spades-partner')) };
+        });
+        check(`${name}: your turn says what you and ${partner} need`, cue.text === `Your play · You & ${partner} need 5` && cue.fits && (names !== '' || !cue.cut), cue);
+      }
       await ctx.close();
     }
 
@@ -111,7 +123,7 @@ export default {
       counted ||= s.chips.some((c) => /^\d+ \/ (\d+|Nil)$/.test(c ?? ''));
     }
     check('no spade may be led until they are broken', early.length === 0, early);
-    check('your turn says what the two of you need', /you two need \d+/.test(needs), needs);
+    check('your turn says what you and your partner need, by name', /You & \S.* need \d+/.test(needs) && !/North/.test(needs), needs);
     check('a seat’s tricks count over its bid', counted);
     check('the hand is scored, a side each', s.deltas.length === 2 && s.deltas.every((d) => /^[+−]\d+$/.test(d)), s.deltas);
     await page.locator('button.strip').click();
