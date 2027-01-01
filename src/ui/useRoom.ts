@@ -17,8 +17,9 @@
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { RoomsHttpError, type OpenSeeded, type RoomsClient } from '../rooms/client';
-import type { Algorithm, CastMember, GameKey, LoggedAction, RoomView, TableMove, TableRuleSet } from '../rooms/protocol';
-import { canonical, keepRoom, mergeLog, onTheClock, pollDelay, roundDelay, POLL_FAST_MS, POLL_SLOW_MS, wasAway } from '../rooms/sync';
+import { listen, type Ear } from '../rooms/bell';
+import type { Algorithm, BellAddress, CastMember, GameKey, LoggedAction, RoomView, TableMove, TableRuleSet } from '../rooms/protocol';
+import { canonical, keepRoom, mergeLog, nextLook, POLL_FAST_MS, POLL_SLOW_MS, wasAway } from '../rooms/sync';
 import { isPretendCode } from './friend/code';
 import { statsId, usePrivacy } from './privacy';
 
@@ -144,6 +145,8 @@ export function useRoom(client: RoomsClient | null, roomId: string | null, { nam
   const [moved, setMoved] = useState<TableMoved | null>(null);
   const [returns, setReturns] = useState(0);
   const [me, setMe] = useState<RoomSeat | null>(null);
+  /** Where this table's bell is, if it has one: set with `me`, as you arrive. */
+  const [bell, setBell] = useState<BellAddress | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [gone, setGone] = useState(false);
 
@@ -203,6 +206,7 @@ export function useRoom(client: RoomsClient | null, roomId: string | null, { nam
     setMoved(null);
     setRoom(null);
     setMe(null);
+    setBell(null);
     setError(null);
     setGone(false);
     if (!client || !roomId) return;
@@ -216,6 +220,7 @@ export function useRoom(client: RoomsClient | null, roomId: string | null, { nam
         saveSeat(seat);
         meRef.current = seat;
         setMe(seat);
+        setBell(res.bell ?? null);
         follow(res.room);
         show(res.room);
       })
@@ -240,6 +245,12 @@ export function useRoom(client: RoomsClient | null, roomId: string | null, { nam
     let failed = 0;
     let inFlight = false;
     let stopped = false;
+    /** Asked to look while a look was already on its way, which may have left before whatever happened did. */
+    let lookAgain = false;
+    /** The bell can be heard, as far as we know: it is connected, and has not let something happen without ringing. */
+    let belled = false;
+    /** It rang, and this look is the answer. */
+    let rung = false;
 
     const schedule = (ms: number) => {
       window.clearTimeout(timer);
@@ -247,8 +258,14 @@ export function useRoom(client: RoomsClient | null, roomId: string | null, { nam
     };
 
     async function tick() {
-      if (inFlight || stopped) return;
+      if (stopped) return;
+      if (inFlight) {
+        lookAgain = true;
+        return;
+      }
       inFlight = true;
+      const answering = rung;
+      rung = false;
       try {
         const asked = logGameRef.current;
         const res = await client!.poll(roomId!, { game: asked ?? undefined, since: logRef.current.length, token: meRef.current?.token });
@@ -263,7 +280,11 @@ export function useRoom(client: RoomsClient | null, roomId: string | null, { nam
         setMoved((prev) => readMoved(prev, next));
         if (asked !== null && asked === logGameRef.current) {
           const before = logRef.current;
-          if (commit(mergeLog(before, res.actions.map((a, i) => ({ ...a, at: now - (res.landedAgo?.[i] ?? 0) }))))) changed = true;
+          if (commit(mergeLog(before, res.actions.map((a, i) => ({ ...a, at: now - (res.landedAgo?.[i] ?? 0) }))))) {
+            changed = true;
+            // Something happened and nothing rang: don't lean on the bell again until it does.
+            if (!answering && !rung) belled = false;
+          }
           // In the same render as the log it is about, so not one missed move is played out first.
           if (wasAway(before, logRef.current, res.room.games[asked]?.seats.length ?? Infinity)) setReturns((n) => n + 1);
           setLogReady(true);
@@ -281,8 +302,7 @@ export function useRoom(client: RoomsClient | null, roomId: string | null, { nam
         // Somebody going quiet is told in time, and followed closely until they are back or lost.
         const going = res.room.people.flatMap((p) => p.lostIn ?? []);
         const soon = Math.min(...[deals, res.warnIn ?? null, ...going].flatMap((ms) => (ms === null ? [] : [ms + 50])));
-        const base = res.room.phase === 'playing' && going.length === 0 ? pollDelay(quiet, onTheClock(res.room)) : POLL_FAST_MS;
-        schedule(Math.min(base, soon, roundDelay(res.room, logRef.current, res.room.you) ?? base));
+        schedule(Math.min(soon, nextLook(res.room, logRef.current, quiet, belled)));
       } catch (err) {
         if (stopped || gen !== generation.current) return;
         if (err instanceof RoomsHttpError && err.status === 404) {
@@ -297,6 +317,10 @@ export function useRoom(client: RoomsClient | null, roomId: string | null, { nam
         schedule(POLL_SLOW_MS);
       } finally {
         inFlight = false;
+        if (lookAgain) {
+          lookAgain = false;
+          schedule(0);
+        }
       }
     }
 
@@ -304,20 +328,51 @@ export function useRoom(client: RoomsClient | null, roomId: string | null, { nam
       quiet = 0;
       schedule(0);
     };
-    const onVisibility = () => {
-      if (document.hidden) window.clearTimeout(timer);
-      else kick.current();
+    // The bell only ever asks for a look. Nobody listens with the tab put away: coming back is a look of its own.
+    let ear: Ear | null = null;
+    const listening = () => {
+      if (!bell || ear) return;
+      ear = listen(bell, roomId, {
+        ring: (by) => {
+          belled = true;
+          // Our own doing, which we have already looked at.
+          if (by === me.you) return;
+          rung = true;
+          kick.current();
+        },
+        up: () => {
+          belled = true;
+          kick.current();
+        },
+        down: () => {
+          belled = false;
+          kick.current();
+        },
+      });
     };
+    const onVisibility = () => {
+      if (document.hidden) {
+        window.clearTimeout(timer);
+        ear?.close();
+        ear = null;
+        belled = false;
+      } else {
+        listening();
+        kick.current();
+      }
+    };
+    if (!document.hidden) listening();
     document.addEventListener('visibilitychange', onVisibility);
     void tick();
 
     return () => {
       stopped = true;
       window.clearTimeout(timer);
+      ear?.close();
       document.removeEventListener('visibilitychange', onVisibility);
       kick.current = () => {};
     };
-  }, [client, roomId, me, gone, commit, follow, show]);
+  }, [client, roomId, me, bell, gone, commit, follow, show]);
 
   const move = useCallback(
     async (m: TableMove) => {

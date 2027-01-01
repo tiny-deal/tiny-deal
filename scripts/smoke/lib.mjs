@@ -367,10 +367,10 @@ export async function settingsTab(page, name) {
   }
 }
 
-/** A room server that knows nothing but this suite: `src/rooms/dev.ts`, in memory, on a port of its own. */
-export async function roomsServer(port) {
+/** A room server that knows nothing but this suite: `src/rooms/dev.ts`, in memory, on a port of its own. `env`: dev.ts's own switches. */
+export async function roomsServer(port, env = {}) {
   const api = `http://localhost:${port}`;
-  const server = spawn('npx', ['tsx', 'src/rooms/dev.ts'], { cwd: join(here, '..', '..'), env: { ...process.env, ROOMS_PORT: String(port) }, stdio: 'ignore', detached: true });
+  const server = spawn('npx', ['tsx', 'src/rooms/dev.ts'], { cwd: join(here, '..', '..'), env: { ...process.env, ROOMS_PORT: String(port), ...env }, stdio: 'ignore', detached: true });
   let up = false;
   for (let i = 0; i < 80 && !up; i++) {
     up = await fetch(`${api}/rooms/ZZZZZZ`).then(() => true, () => false);

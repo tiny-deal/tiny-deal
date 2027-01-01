@@ -71,6 +71,7 @@ import {
   type StoredPerson,
   type TableState,
 } from './table';
+import type { Bell } from './bell';
 import { isOwed, LIMITS_MS, PACE_RULE, paceOf } from './pace';
 import { aiName } from './personas';
 import { cleanChannel, storeRecord, type Channel, type RecordSeat, type RecordStore } from './records';
@@ -111,6 +112,18 @@ export interface RoomStore {
   list(id: string, game: number, since: number): Promise<StoredAction[]>;
   /** The last action written in that game and when it landed, or null for an empty log. */
   last(id: string, game: number): Promise<{ index: number; at?: number } | null>;
+  /**
+   * What a poll needs, in one read: the room, `game`'s actions from `since` on, and how far its log has got.
+   * Null when one read can't tell (no such room, or too long a log), and then the three above do.
+   */
+  look(id: string, game: number, since: number): Promise<Look | null>;
+}
+
+export interface Look {
+  room: StoredRoom;
+  actions: StoredAction[];
+  /** The last action in the room's latest game, if that is the game asked for; `undefined` if it is another. */
+  last: { index: number; at?: number } | null | undefined;
 }
 
 /** Injected so this file needs no crypto import and tests stay deterministic. */
@@ -530,7 +543,7 @@ export async function createRoom(store: RoomStore, ids: Ids, now: number, body: 
  * seated straight away; during a game you watch it and are seated at the
  * next seating. Arriving again with your token just says you're here.
  */
-export async function joinRoom(store: RoomStore, ids: Ids, now: number, id: string, body: unknown): Promise<JoinResult> {
+export async function joinRoom(store: RoomStore, ids: Ids, now: number, id: string, body: unknown, bell: Bell | null = null): Promise<JoinResult> {
   const b = (body ?? {}) as { name?: unknown; token?: unknown };
   const [room, [you, token]] = await change(store, ids, id, now, b.token, (r): [number, string] => {
     const known = personFor(r, b.token, ids);
@@ -543,7 +556,13 @@ export async function joinRoom(store: RoomStore, ids: Ids, now: number, id: stri
     r.people.push({ ...newPerson(r.people.length, cleanName(b.name), ids.hash(fresh), now), place: lastInLine(r.people) });
     return [r.people.length - 1, fresh];
   });
-  return { room: view(room, now, await nextIndex(store, room), you), you, token };
+  const [index] = await Promise.all([nextIndex(store, room), tell(bell, room, now, you)]);
+  return { room: view(room, now, index, you), you, token };
+}
+
+/** Ring for the others at this table, if anybody else is here to hear it (heard from lately, seated or not). */
+async function tell(bell: Bell | null, room: StoredRoom, now: number, by: number): Promise<void> {
+  if (bell && room.people.some((p) => p.id !== by && now - p.seenAt < LOST_AFTER_MS)) await bell.ring(room.room, by);
 }
 
 async function nextIndex(store: RoomStore, room: StoredRoom): Promise<number> {
@@ -551,10 +570,10 @@ async function nextIndex(store: RoomStore, room: StoredRoom): Promise<number> {
 }
 
 /** The current game's next index, and when the table last moved on; null between games. */
-async function progress(store: RoomStore, room: StoredRoom): Promise<{ index: number; movedAt: number | null; openedAt: number | null }> {
+async function progress(store: RoomStore, room: StoredRoom, known?: Look['last']): Promise<{ index: number; movedAt: number | null; openedAt: number | null }> {
   const game = currentGame(room);
   if (!game) return { index: 0, movedAt: null, openedAt: null };
-  const last = await store.last(room.room, game.number);
+  const last = known === undefined ? await store.last(room.room, game.number) : known;
   const movedAt = Math.max(game.movedAt ?? 0, last?.at ?? 0);
   return { index: last ? last.index + 1 : 0, movedAt: movedAt || null, openedAt: game.movedAt ?? null };
 }
@@ -596,7 +615,10 @@ export async function pollRoom(
   id: string,
   query: { game?: unknown; since?: unknown; token?: unknown },
 ): Promise<PollResult> {
-  let room = await load(store, id);
+  const game = typeof query.game === 'number' && Number.isInteger(query.game) ? query.game : null;
+  const since = typeof query.since === 'number' && query.since >= 0 ? Math.floor(query.since) : 0;
+  let seen = game !== null && game >= 0 ? await store.look(id, game, since) : null;
+  let room = seen?.room ?? (await load(store, id));
   const me = personFor(room, query.token, ids);
 
   // Write only when it would change the answer: a stamp per poll per player
@@ -606,15 +628,16 @@ export async function pollRoom(
   const probe = structuredClone(room);
   if (stale || sweep(probe, now)) {
     [room] = await change(store, ids, id, now, query.token, () => undefined);
+    // The table has moved on from what was read.
+    seen = null;
   }
 
-  const game = typeof query.game === 'number' && Number.isInteger(query.game) ? query.game : room.games.length - 1;
-  const since = typeof query.since === 'number' && query.since >= 0 ? Math.floor(query.since) : 0;
-  const kept = game >= 0 && game < room.games.length ? await store.list(id, game, since) : [];
+  const asked = game ?? room.games.length - 1;
+  const kept = seen ? seen.actions : asked >= 0 && asked < room.games.length ? await store.list(id, asked, since) : [];
   const r = roles(room);
   const warnings = room.people.filter((p, i) => r[i] === 'seated' && p.id !== me?.id).map((p) => lostIn(p, now) - LOST_WARNING_MS);
   const warnIn = warnings.filter((ms) => ms > 0).reduce<number | null>((least, ms) => (least === null || ms < least ? ms : least), null);
-  const { index, movedAt, openedAt } = await progress(store, room);
+  const { index, movedAt, openedAt } = await progress(store, room, seen?.last);
   const ago = (at: number | null | undefined) => (typeof at === 'number' ? Math.max(0, now - at) : null);
   return {
     room: view(room, now, index, me?.id ?? null),
@@ -679,7 +702,7 @@ function setLevel(r: StoredRoom, p: StoredPerson, seat: unknown, level: unknown)
  * story as `api.ts`'s two dedicated routes) — a finished game's recording
  * (below) is then simply skipped, never refused.
  */
-export async function moveRoom(store: RoomStore, ids: Ids, now: number, id: string, body: unknown, records: RecordStore | null = null): Promise<RoomView> {
+export async function moveRoom(store: RoomStore, ids: Ids, now: number, id: string, body: unknown, records: RecordStore | null = null, bell: Bell | null = null): Promise<RoomView> {
   const b = (body ?? {}) as Partial<TableMove> & { token?: unknown; statsId?: unknown };
   // Set inside the edit below, on the attempt that actually succeeds — change()
   // retries the whole edit on a write conflict, so it is reset at the top of
@@ -858,6 +881,8 @@ export async function moveRoom(store: RoomStore, ids: Ids, now: number, id: stri
     }
     return p.id;
   });
+  // Neither of these changes what anybody else sees.
+  if (b.type !== 'privacy' && b.type !== 'hand') await tell(bell, room, now, you);
   if (justEnded && records) {
     try {
       await recordRoomGame(store, records, ids, now, room, justEnded);
@@ -922,7 +947,7 @@ function startLevel(log: readonly LoggedAction[], seat: number): Algorithm | nul
  * clients both think index 41 is theirs — which happens whenever two of them
  * decide to play an AI seat — one succeeds and the other is told to look.
  */
-export async function appendAction(store: RoomStore, ids: Ids, now: number, id: string, body: unknown): Promise<{ index: number }> {
+export async function appendAction(store: RoomStore, ids: Ids, now: number, id: string, body: unknown, bell: Bell | null = null): Promise<{ index: number }> {
   const b = (body ?? {}) as { game?: unknown; index?: unknown; seat?: unknown; token?: unknown; action?: unknown; by?: unknown };
   const room = await load(store, id);
   sweep(room, now);
@@ -949,6 +974,7 @@ export async function appendAction(store: RoomStore, ids: Ids, now: number, id: 
   const by = unattended && owner !== actor.id && isAlgorithmKey(b.by) ? { by: b.by } : {};
   const ok = await store.append(id, game.number, { index: b.index, seat: b.seat, action: b.action, ...by, at: now }, Math.floor((now + ROOM_TTL_MS) / 1000));
   if (!ok) throw new RoomError(409, 'that index is taken; poll and try again');
+  await tell(bell, room, now, actor.id);
   return { index: b.index };
 }
 

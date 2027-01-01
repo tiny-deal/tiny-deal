@@ -92,6 +92,7 @@ running and re-run the suite quickly.
 | `watch` | Watching the AIs play at your own table |
 | `strength` | The strength dashboard, on made-up numbers, at desktop and phone widths |
 | `usage` | The usage dashboard, on made-up numbers, at desktop and phone widths |
+| `bell` | Two browsers at German Whist, with the table's bell and without: how long a move takes to reach the other screen, and that a table with no bell plays just the same |
 | `costs` | The costs dashboard, on made-up numbers, at desktop and phone widths |
 | `tv` | The TV page: empty until somebody plays, their hands as they come in, the queue, a click that picks a game, and coming back after a lost connection |
 | `whole` | Every game, through its reference match, on three screens and every surface, and with the longest names: no name, chip, label, button or score is cut off or covered, no name or label crosses a card, every button that is on and every playable card has room for a finger |

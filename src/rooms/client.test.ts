@@ -10,7 +10,7 @@ import { roomsClient, RoomsHttpError, type RoomsClient } from './client';
 import { nodeIds } from './ids';
 import { memoryStore } from './memory';
 import { LOST_AFTER_MS, RESOLVE_MS, type GameView, type LoggedAction, type PersonView, type RoomView } from './protocol';
-import { isUnattended, keepRoom, mergeLog, pollDelay, POLL_CHOSEN_MS, POLL_COLLECTING_MS, POLL_FAST_MS, POLL_SLOW_MS, reconcile, roundDelay, runnerSeat, shouldPlay, wasAway, watcherRunner } from './sync';
+import { isUnattended, keepRoom, mergeLog, nextLook, pollDelay, POLL_CHOSEN_MS, POLL_COLLECTING_MS, POLL_FAST_MS, POLL_SLOW_MS, reconcile, roundDelay, runnerSeat, shouldPlay, wasAway, watcherRunner } from './sync';
 
 let now = 1_700_000_000_000;
 
@@ -149,6 +149,21 @@ describe('roundDelay', () => {
     expect(roundDelay(at([0], 'lapsed'), log(), 0)).toBe(POLL_COLLECTING_MS);
     expect(roundDelay(at([0, 2]), log(0, 1, 2, 3), 0)).toBeNull();
     expect(roundDelay(at([0, 2]), log(), null)).toBeNull();
+  });
+});
+
+describe('nextLook', () => {
+  const room = (phase: string, lostIn?: number) => ({ phase, people: [{ id: 0, role: 'seated' }, { id: 1, role: 'seated', lostIn }], games: [{ seats: [0, 1], chosen: null }], you: 0 }) as unknown as RoomView;
+
+  it('leans on the bell while it is heard, in a game and between them', () => {
+    expect(nextLook(room('playing'), [], 0, true)).toBe(POLL_SLOW_MS);
+    expect(nextLook(room('seating'), [], 50, true)).toBe(POLL_SLOW_MS);
+    expect(nextLook(room('playing'), [], 0, false)).toBe(POLL_FAST_MS);
+    expect(nextLook(room('seating'), [], 50, false)).toBe(POLL_FAST_MS);
+  });
+
+  it('follows somebody going quiet closely, bell or no bell: time passing rings nothing', () => {
+    expect(nextLook(room('playing', 4000), [], 50, true)).toBe(POLL_FAST_MS);
   });
 });
 

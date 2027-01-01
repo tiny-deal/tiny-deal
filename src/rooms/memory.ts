@@ -70,6 +70,12 @@ export function memoryStore(kept: Kept = { rooms: [], logs: [] }): RoomStore & {
       return [...log.values()].filter((e) => e.index >= since).sort((a, b) => a.index - b.index);
     },
 
+    async look(id, game, since) {
+      const room = await this.get(id);
+      if (!room) return null;
+      return { room, actions: await this.list(id, game, since), last: room.games.length - 1 === game ? await this.last(id, game) : undefined };
+    },
+
     async last(id, game) {
       const log = logs.get(key(id, game));
       if (!log || log.size === 0) return null;

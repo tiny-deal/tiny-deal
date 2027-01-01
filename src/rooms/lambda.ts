@@ -7,6 +7,7 @@
  * Bundled by `npm run rooms:build`, which leaves the AWS SDK external because
  * the Node runtime already provides it.
  */
+import { appsyncBell } from './bell';
 import type { FeedbackStore } from './feedback';
 import { dynamoFeedbackStore } from './feedbackDynamo';
 import { handle, type ApiRequest } from './api';
@@ -43,6 +44,10 @@ const feedback: FeedbackStore | null = process.env.RECORDS_TABLE ? dynamoFeedbac
 /** So are the visit totals (visitsDynamo.ts). */
 const visits: VisitStore | null = process.env.RECORDS_TABLE ? dynamoVisitStore(process.env.RECORDS_TABLE) : null;
 
+/** The bell (bell.ts), once the stack has made one. Unset, phones look on their own clock. */
+const { BELL_HTTP, BELL_REALTIME, BELL_KEY } = process.env;
+const bell = BELL_HTTP && BELL_REALTIME && BELL_KEY ? appsyncBell({ http: BELL_HTTP, realtime: BELL_REALTIME, key: BELL_KEY }) : null;
+
 /**
  * Function URL CORS covers the browser, but a reply still needs these for the
  * cases CORS config does not reach (an error thrown before it applies), and
@@ -67,7 +72,7 @@ export async function handler(event: FunctionUrlEvent) {
     body: parseBody(event),
   };
 
-  const { status, body } = await handle(store, nodeIds, Date.now(), req, records, feedback, visits);
+  const { status, body } = await handle(store, nodeIds, Date.now(), req, records, feedback, visits, bell);
   return { statusCode: status, headers: HEADERS, body: JSON.stringify(body) };
 }
 

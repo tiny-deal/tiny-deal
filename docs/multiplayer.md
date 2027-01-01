@@ -35,6 +35,23 @@ engine it runs today.
         room#7QK2M | act#002#000041 {seat, action}
 ```
 
+## The bell
+
+A log says what happened, not when to look. Phones used to look once a second; now the server rings a bell when
+something happens and they look then ([ADR 0025](decisions/0025-a-bell-over-polling.md)).
+
+```
+  Ann's phone ── POST /actions ──▶ Lambda ──▶ DynamoDB       the move is kept first
+                                     └──────▶ the bell ──▶ everyone listening to /rooms/7QK2M
+  Bo's phone  ◀── "Ann did something" ──┘
+  Bo's phone  ── GET /rooms/7QK2M?since=41 ──▶ Lambda         and then the usual poll
+```
+
+`src/rooms/bell.ts` is both ends of it; `useRoom` turns a ring into a poll; `nextLook` in `sync.ts` says how long to wait
+when nothing rings. The bell is AWS AppSync Events (`infra/rooms.yaml`), and `devBell.ts` stands in for it in
+`npm run rooms`, where `ROOMS_BELL=off` runs without one. The `bell` probe times a move between two browsers both ways.
+Nobody rings at a table with nobody else there to hear it.
+
 ## The table, as the server keeps it
 
 Everything below is pure and tested in `src/rooms/table.ts`, and the design
@@ -118,7 +135,7 @@ says how long ago the table last moved on (`movedAgo`). The browsers know the
 rules, so they know who owes what, and draw the clock; at the end any player's
 says `timeup`, and the server marks the seat lost if its own clock agrees and
 the log has not moved. In a round everyone answers at once the clock is one for all, from the round's start, and a
-browser holding a choice the engine has not reached says `chosen` (that it has one, never what). Polls come at least every two seconds while a clock runs.
+browser holding a choice the engine has not reached says `chosen` (that it has one, never what). Without a bell, polls come at least every two seconds while a clock runs.
 
 **At what level** (plan 17): the runner plays each AI at its level as the
 room says it stands — the table's cast, changed by any player at any time.
@@ -182,7 +199,9 @@ whole premise.
 | Lambda Function URL | No charge beyond Lambda itself | — |
 | DynamoDB | 25 GB + 25 WCU + 25 RCU, [always free](https://dynobase.dev/dynamodb-free-tier/) | 4 reads/sec per active room |
 
-Expected cost: **$0**.
+Expected cost: **$0**, and about a quarter of a cent for the bell in a long four-person game of Hearts (an estimate: 500
+moves, each a message in and up to four out, at AppSync Events' $1 a million; its connections, at $0.08 a million minutes,
+are next to nothing).
 
 Two things that decide whether that holds:
 
@@ -199,12 +218,12 @@ reads, which is more simultaneous friends than this is for.
 
 ## Why not the obvious thing
 
-**Why not WebSockets?** They are what you reach for, and they are wrong here.
+**Why not WebSockets?** (The bell is one, since ADR 0025, but only to say when to look: everything below is why it
+carries nothing and polling stays.) They are what you reach for, and they are wrong here.
 API Gateway's WebSocket free tier is twelve months, not always-free, and it
 bills connection-minutes — you pay for people sitting and thinking. Polling
 has no connection to lose when a phone locks on a commute, which is where this
-gets played. For a turn-based card game a 1s poll is indistinguishable from
-push, and the whole transport is a `fetch` in a `setTimeout`.
+gets played. The whole transport is a `fetch` in a `setTimeout`.
 
 **Why not peer-to-peer?** WebRTC still needs a signalling server, so "no
 backend" is an illusion, and it makes one browser the host — the host closes

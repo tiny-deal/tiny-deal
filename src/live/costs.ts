@@ -46,6 +46,7 @@ const OURS: Record<string, CostLine> = {
   'Amazon CloudFront': 'site',
   'AWS Lambda': 'site',
   'Amazon DynamoDB': 'site',
+  'AWS AppSync': 'site',
   AmazonCloudWatch: 'site',
   'Amazon Simple Notification Service': 'site',
   'AWS Cost Explorer': 'lookups',

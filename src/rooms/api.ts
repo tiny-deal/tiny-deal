@@ -6,6 +6,7 @@
  * your laptop is the same code that runs in AWS — only the store and the
  * plumbing around it differ.
  */
+import type { Bell } from './bell';
 import { FeedbackError, submitFeedback, type FeedbackStore } from './feedback';
 import { deleteRecords, getMine, listMine, RecordError, unlinkRecords, writeRecord, type RecordStore } from './records';
 import { countVisit, VisitError, type VisitStore } from './visits';
@@ -34,9 +35,9 @@ const ROOM_ID = /^[0-9A-Z]{4,12}$/;
  * predates, so every existing call site — the dev server, the Lambda, every
  * rooms test — keeps compiling unchanged.
  */
-export async function handle(store: RoomStore, ids: Ids, now: number, req: ApiRequest, records: RecordStore | null = null, feedback: FeedbackStore | null = null, visits: VisitStore | null = null): Promise<ApiResponse> {
+export async function handle(store: RoomStore, ids: Ids, now: number, req: ApiRequest, records: RecordStore | null = null, feedback: FeedbackStore | null = null, visits: VisitStore | null = null, bell: Bell | null = null): Promise<ApiResponse> {
   try {
-    return { status: 200, body: await route(store, ids, now, req, records, feedback, visits) };
+    return { status: 200, body: await route(store, ids, now, req, records, feedback, visits, bell) };
   } catch (err) {
     if (err instanceof RoomError || err instanceof RecordError || err instanceof FeedbackError || err instanceof VisitError) return { status: err.status, body: { error: err.message } };
     // Anything else is our bug. Say so without leaking a stack to the browser.
@@ -45,7 +46,7 @@ export async function handle(store: RoomStore, ids: Ids, now: number, req: ApiRe
   }
 }
 
-async function route(store: RoomStore, ids: Ids, now: number, req: ApiRequest, records: RecordStore | null, feedback: FeedbackStore | null, visits: VisitStore | null): Promise<unknown> {
+async function route(store: RoomStore, ids: Ids, now: number, req: ApiRequest, records: RecordStore | null, feedback: FeedbackStore | null, visits: VisitStore | null, bell: Bell | null): Promise<unknown> {
   const parts = req.path.split('/').filter(Boolean);
 
   // POST /feedback: a note from the gear sheet (feedback.ts). Anonymous, and answered only with "kept".
@@ -82,7 +83,7 @@ async function route(store: RoomStore, ids: Ids, now: number, req: ApiRequest, r
   // POST /rooms — open one, with you at it.
   if (parts.length === 1) {
     if (req.method !== 'POST') throw new RoomError(405, 'POST to open a room');
-    return createRoom(store, ids, now, req.body);
+    return withBell(await createRoom(store, ids, now, req.body), bell);
   }
 
   const id = parts[1]!;
@@ -98,12 +99,15 @@ async function route(store: RoomStore, ids: Ids, now: number, req: ApiRequest, r
   if (parts.length === 3 && req.method === 'POST') {
     switch (parts[2]) {
       case 'join': // arrive, or say you're back
-        return joinRoom(store, ids, now, id, req.body);
+        return withBell(await joinRoom(store, ids, now, id, req.body, bell), bell);
       case 'table': // name, vote, ready, shuffle, ghost, rejoin, deal, over, stop, privacy
-        return moveRoom(store, ids, now, id, req.body, records);
+        return moveRoom(store, ids, now, id, req.body, records, bell);
       case 'actions': // a move in the current game
-        return appendAction(store, ids, now, id, req.body);
+        return appendAction(store, ids, now, id, req.body, bell);
     }
   }
   throw new RoomError(404, 'no such endpoint');
 }
+
+/** Somebody arriving is told where this table's bell is. */
+const withBell = <T extends object>(result: T, bell: Bell | null) => (bell ? { ...result, bell: bell.address } : result);

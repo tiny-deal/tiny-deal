@@ -24,8 +24,7 @@
  */
 import { DynamoDBClient } from '@aws-sdk/client-dynamodb';
 import { DynamoDBDocumentClient, GetCommand, PutCommand, QueryCommand } from '@aws-sdk/lib-dynamodb';
-import type { LoggedAction } from './protocol';
-import type { RoomStore, StoredRoom } from './rooms';
+import type { Look, RoomStore, StoredAction, StoredRoom } from './rooms';
 
 const ACTION_DIGITS = 6;
 const GAME_DIGITS = 3;
@@ -46,6 +45,33 @@ export const actionRange = (id: string, game: number, since: number) => ({
   from: actionKey(id, game, since).sk,
   to: actionKey(id, game, 10 ** ACTION_DIGITS - 1).sk,
 });
+
+/**
+ * The range for a whole look at the table: `game`'s actions from the one before `since` (so that the last one is there even
+ * when nothing is new) up to the room's meta item, which sorts after every action. What was once a bug, above, wanted here.
+ */
+export const lookRange = (id: string, game: number, since: number) => ({ from: actionKey(id, game, Math.max(0, since - 1)).sk, to: metaKey(id).sk });
+
+/** What a look's items say: the room, and that game's log from `since`. Null if the room isn't among them. */
+export function readLook(items: readonly Record<string, unknown>[], id: string, game: number, since: number): Look | null {
+  const room = asRoom(items.find((i) => i.sk === 'meta'));
+  if (!room) return null;
+  const { to } = actionRange(id, game, 0);
+  const log = items.filter((i) => i.sk !== 'meta' && (i.sk as string) <= to).map(asAction);
+  const top = log[log.length - 1];
+  return { room, actions: log.filter((a) => a.index >= since), last: room.games.length - 1 === game ? (top ? { index: top.index, at: top.at } : null) : undefined };
+}
+
+// A room written by the first version of this API (seats, not people) is gone as far as this one is concerned. They
+// expire within hours.
+function asRoom(item: Record<string, unknown> | undefined): StoredRoom | null {
+  if (!item || !Array.isArray(item.people)) return null;
+  const { pk: _pk, sk: _sk, ...room } = item as unknown as StoredRoom & { pk: string; sk: string };
+  return room;
+}
+
+const asAction = (i: Record<string, unknown>) =>
+  ({ index: i.index, seat: i.seat, action: i.action, ...(i.by ? { by: i.by } : {}), ...(i.at ? { at: i.at } : {}) }) as StoredAction;
 
 export function dynamoStore(table: string, client = new DynamoDBClient({})): RoomStore {
   const db = DynamoDBDocumentClient.from(client, { marshallOptions: { removeUndefinedValues: true } });
@@ -74,11 +100,20 @@ export function dynamoStore(table: string, client = new DynamoDBClient({})): Roo
 
     async get(id) {
       const out = await db.send(new GetCommand({ TableName: table, Key: metaKey(id), ConsistentRead: true }));
-      // A room written by the first version of this API (seats, not people)
-      // is gone as far as this one is concerned. They expire within hours.
-      if (!out.Item || !Array.isArray((out.Item as { people?: unknown }).people)) return null;
-      const { pk: _pk, sk: _sk, ...room } = out.Item as StoredRoom & { pk: string; sk: string };
-      return room;
+      return asRoom(out.Item);
+    },
+
+    async look(id, game, since) {
+      const range = lookRange(id, game, since);
+      const out = await db.send(
+        new QueryCommand({
+          TableName: table,
+          KeyConditionExpression: 'pk = :pk AND sk BETWEEN :from AND :to',
+          ExpressionAttributeValues: { ':pk': `room#${id}`, ':from': range.from, ':to': range.to },
+          ConsistentRead: true,
+        }),
+      );
+      return readLook(out.Items ?? [], id, game, since);
     },
 
     put(room) {
@@ -115,7 +150,7 @@ export function dynamoStore(table: string, client = new DynamoDBClient({})): Roo
           ConsistentRead: true,
         }),
       );
-      return (out.Items ?? []).map((i) => ({ index: i.index as number, seat: i.seat as number, action: i.action, ...(i.by ? { by: i.by } : {}), ...(i.at ? { at: i.at } : {}) })) as LoggedAction[];
+      return (out.Items ?? []).map(asAction);
     },
 
     async last(id, game) {

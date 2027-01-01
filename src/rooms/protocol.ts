@@ -418,11 +418,23 @@ export interface PollResult {
   openedAgo?: number | null;
 }
 
+/** Where a browser listens for a table's bell (bell.ts). Handed to it as it arrives at a table, so there is nothing to set at build time. */
+export interface BellAddress {
+  /** The WebSocket to hold: `wss://…/event/realtime`. */
+  url: string;
+  /** The HTTP host, which AppSync wants named beside the key. */
+  host: string;
+  /** Public, like the function's own URL: what it opens is a bell with nothing in it. */
+  key: string;
+}
+
 export interface JoinResult {
   room: RoomView;
   you: number;
   /** Shown once and kept by that browser; the server stores only its hash. */
   token: string;
+  /** Where to listen for this table's bell (bell.ts). Missing where there is none: look on your own clock. */
+  bell?: BellAddress;
 }
 
 /**

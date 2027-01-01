@@ -22,8 +22,8 @@ import { fileURLToPath } from 'node:url';
 import { BASE, VIEWS, shot, uncovered, until, openTable } from '../lib.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
-// One past the room probe's port, so the two never share a server.
-const PORT = Number(process.env.SMOKE_ROOMS_PORT ?? 8791) + 1;
+// Apart from every other probe's port, so no two share a server.
+const PORT = Number(process.env.SMOKE_ROOMS_PORT ?? 8791) + 9;
 const API = `http://localhost:${PORT}`;
 
 async function api(method, path, body) {

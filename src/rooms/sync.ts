@@ -51,6 +51,20 @@ export function pollDelay(quietPolls: number, clocked = false): number {
   return Math.min(clocked ? POLL_CLOCKED_MS : POLL_SLOW_MS, POLL_FAST_MS + stretch);
 }
 
+/**
+ * How long until the next look at the table, ms.
+ *
+ * `belled`: the bell (bell.ts) is being heard, and will say when to look, so this is only the safety net under it, and
+ * how the server knows you are still here. Without it, looks are quick while things happen and while everyone readies up.
+ * Either way somebody going quiet (`lostIn`) is followed closely, since the passing of time rings nothing.
+ */
+export function nextLook(room: RoomView, log: readonly LoggedAction[], quietPolls: number, belled: boolean): number {
+  if (room.people.some((p) => typeof p.lostIn === 'number')) return POLL_FAST_MS;
+  if (belled) return POLL_SLOW_MS;
+  const base = room.phase === 'playing' ? pollDelay(quietPolls, onTheClock(room)) : POLL_FAST_MS;
+  return Math.min(base, roundDelay(room, log, room.you) ?? base);
+}
+
 /** While you hold a choice the round hasn't got to: a slow look, until everybody has chosen, and then a quick one. */
 export const POLL_CHOSEN_MS = 1000;
 export const POLL_COLLECTING_MS = 300;

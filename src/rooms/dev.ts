@@ -7,6 +7,7 @@
  * account, no credentials and no cost. Rooms vanish when you stop it, which
  * for a dev server is a feature.
  */
+import { devBell } from './devBell';
 import { memoryFeedbackStore } from './feedback';
 import { createServer } from 'node:http';
 import { handle, type ApiRequest } from './api';
@@ -56,13 +57,16 @@ const server = createServer(async (req, res) => {
     body: raw ? safeParse(raw) : undefined,
   };
 
-  const { status, body } = await handle(store, nodeIds, Date.now(), request, records, feedback, visits);
+  const { status, body } = await handle(store, nodeIds, Date.now(), request, records, feedback, visits, bell);
   res.writeHead(status, { 'content-type': 'application/json', 'cache-control': 'no-store', ...cors });
   res.end(JSON.stringify(body));
 
   const detail = status >= 400 ? ` ${JSON.stringify(body)}` : '';
   console.log(`${request.method} /${request.path} -> ${status}${detail}`);
 });
+
+// ROOMS_BELL=off: a copy of the game that has none, whose phones look on their own clock.
+const bell = process.env.ROOMS_BELL === 'off' ? null : devBell(server, PORT);
 
 function safeParse(raw: string): unknown {
   try {
