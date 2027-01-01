@@ -8,7 +8,7 @@
  * say more. For rated results on duplicate deals, the league: npm run league -- table … --game oh-sht.
  */
 import { ohShtAgentFor } from '../ai/ohSht/agent';
-import { applyAction, newOhShtGame, ohShtView, seatsAt, type OhShtState } from '../engine/ohSht';
+import { applyAction, newOhShtGame, OH_SHT_RULES, ohShtView, seatsAt, type OhShtState } from '../engine/ohSht';
 import { mulberry32 } from '../engine/rng';
 import { isLevel } from '../ai/types';
 
@@ -32,7 +32,7 @@ let decisions = 0;
 let slowest = 0;
 const started = Date.now();
 for (let g = 0; g < games; g++) {
-  let s: OhShtState = newOhShtGame((g * 2654435761) >>> 0, (g % names.length) as 0, { seats: names.length });
+  let s: OhShtState = newOhShtGame((g * 2654435761) >>> 0, (g % names.length) as 0, { ...OH_SHT_RULES, seats: names.length });
   const rng = mulberry32(g + 1);
   while (s.phase !== 'over') {
     if (s.phase === 'handOver') {

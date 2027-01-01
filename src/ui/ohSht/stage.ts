@@ -8,7 +8,7 @@
  */
 import { FULL_DECK, type Card } from '../../engine/cards';
 import { dealerAtStart } from '../../engine/spec';
-import { applyAction, handSizes, newOhShtGame, perSeat, seatsAt, next, ohShtView, trickWinner, trumpOf, type Action, type OhShtState, type OhShtTrick, type Seat, type TrickPlay } from '../../engine/ohSht';
+import { applyAction, handSizes, newOhShtGame, OH_SHT_RULES, perSeat, seatsAt, next, ohShtView, trickWinner, trumpOf, type Action, type OhShtRules, type OhShtState, type OhShtTrick, type Seat, type TrickPlay } from '../../engine/ohSht';
 import reference from './reference.json';
 import { chartOhSht } from '../../ai/ohSht/agent';
 
@@ -41,7 +41,7 @@ function auto(s: OhShtState): Action {
 
 /** A game at a table of `seats` whose hand `hand` is dealt by `dealer`, played until `done`. */
 function playUntil(seed: number, seats: number, hand: number, dealer: Seat, done: (s: OhShtState) => boolean): OhShtState {
-  let s = newOhShtGame(seed, dealerAtStart(dealer, hand, seats) as Seat, { seats });
+  let s = newOhShtGame(seed, dealerAtStart(dealer, hand, seats) as Seat, { ...OH_SHT_RULES, seats });
   for (let guard = 0; !done(s); guard++) {
     if (s.phase === 'over' || guard > 5000) throw new Error('scene: the game never got there');
     s = applyAction(s, auto(s));
@@ -122,11 +122,12 @@ export const OH_SHT_REFERENCE = reference as { seed: number; dealer: Seat; steps
 /**
  * The reference match after `step` actions, as the table shows it then: a trick just completed lies in the middle; at a
  * hand's end the cards gather and the next Dealer is waited on; you are waited on whenever it is your move.
+ * By another `scoring` the match is the same, card for card, and only its scores differ.
  */
-export function ohShtReplay(step: number, long: boolean): OhShtScene {
+export function ohShtReplay(step: number, long: boolean, scoring: OhShtRules['scoring'] = 'standard'): OhShtScene {
   const { seed, dealer, actions } = OH_SHT_REFERENCE;
   const n = Math.max(0, Math.min(step, actions.length));
-  let before = newOhShtGame(seed, dealer);
+  let before = newOhShtGame(seed, dealer, { ...OH_SHT_RULES, scoring });
   let game = before;
   for (let i = 0; i < n; i++) {
     before = game;

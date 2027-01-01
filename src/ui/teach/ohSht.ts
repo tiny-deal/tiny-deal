@@ -4,7 +4,7 @@
  * sign off. Most specific first: the first that fires is the one shown.
  */
 import { SUIT_SYMBOL, suitOf, type Suit } from '../../engine/cards';
-import { legalBidsFromView, type OhShtView } from '../../engine/ohSht';
+import { handPoints, legalBidsFromView, tricksAlwaysPay, type OhShtView } from '../../engine/ohSht';
 import type { Cue } from './cue';
 
 export interface OhShtSeen {
@@ -34,6 +34,12 @@ export const OH_SHT_CUES: readonly Cue<OhShtSeen>[] = [
     say: (s) => `As Dealer you bid last, and not ${barred(s)}: the bids may not add up to ${s.view.size}.`,
   },
   {
+    id: 'os.bid.alternate',
+    level: 'teach',
+    when: (s) => bidding(s) && s.view.rules.scoring === 'glassman',
+    say: (s) => `Bid 0 to ${s.view.size}. Each trick you take scores 1; exactly your bid, 10 more (${handPoints(0, 0, s.view.size, s.view.rules)} for 0).`,
+  },
+  {
     id: 'os.bid',
     level: 'teach',
     when: bidding,
@@ -50,6 +56,12 @@ export const OH_SHT_CUES: readonly Cue<OhShtSeen>[] = [
     level: 'remind',
     when: (s) => playing(s) && led(s) !== null,
     say: (s) => `Follow suit: play a ${SUIT_SYMBOL[led(s)!]}.`,
+  },
+  {
+    id: 'os.lead.missed',
+    level: 'teach',
+    when: (s) => playing(s) && s.view.trick.length === 0 && tricksAlwaysPay(s.view.rules) && (need(s) < 0 || need(s) > s.view.hand.length),
+    say: (s) => `You can’t make ${mine(s)} now. Every trick still scores 1: take all you can.`,
   },
   {
     id: 'os.lead',

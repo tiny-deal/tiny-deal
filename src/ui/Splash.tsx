@@ -1,19 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /**
- * The splash (phase F, turn 1; docs/plans/23-between-games.md): what `/` opens on. The owner, 2026-10-25: *"the
- * table, a big wordmark (Tiny<>Deal), and the five games as big options. In the background, games between AIs playing
- * at high speed … rotating whole games of each game. Once a game is chosen, only that game's scripted matches play
- * behind the menu, and the choice is Solo or Start a Table."* And on seeing it: the cards moving as they do in a game,
- * not a slideshow, and nothing behind that is interface (*"just have the cards moving around as a backdrop"*).
- *
- * Behind the menu each game's real table plays its reference match (scripts/reference-match.mts) through the game's
- * own controller, as a table at which every move arrives from the room's log: each one is applied when the table is
- * still and flies as it does in play, so no AI thinks and nothing waits on a person. The room is this page's alone and
- * reaches no server; nothing is recorded or saved (BackdropContext keeps the shell quiet). Solo and Start a Table are
- * links to the game's own address, which a game's link has always opened straight away, with `?go=` saying what to do
- * on arrival (Root.tsx).
+ * Home (phase F; docs/plans/23-between-games.md): what `/` opens on. A hand set down over the wordmark, a search by
+ * name, and every game, each a link to its own screen (Seating.tsx), where everything about playing it is.
  */
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { GAMES, gameHref, seatsText, type GameInfo, type GameKey } from './gameList';
 import { PREVIEW_GAMES } from '../rooms/protocol';
 import { CardView, SuitMark } from './CardView';
@@ -23,333 +13,62 @@ import { Sheet } from './Sheet';
 import { Settings } from './Settings';
 import { loadPrefs, savePrefs, type Prefs } from './storage';
 import { applyLook } from './look';
-import { hasUnfinished, useLocalRoom } from './useLocalRoom';
-import { BackdropContext } from './stage';
-import { GATHER_MS, Layer, MatchTable, Quietly } from './MatchTable';
+import { putDown } from './useLocalRoom';
 import { GAME_UI } from './gameRegistry';
 import { APP_CHANNEL } from '../version';
 
 /**
- * The games on offer, in the picker's order: every one with a match to play behind it. The released site offers none
- * behind the flag; before release, a game behind the flag is offered once it has a match to play behind it.
+ * The games on offer, in the picker's order: every one with a reference match. The released site offers none behind the
+ * flag; before release, a game behind the flag is offered once it has its match.
  */
 const OFFERED = GAMES.filter((g) => !PREVIEW_GAMES.includes(g.key) || (APP_CHANNEL !== 'prod' && GAME_UI[g.key].backdrop !== undefined));
 
-/** The finished game stays a moment before the next one starts. */
-const HOLD_MS = 2400;
-
-const pathOf = (game: GameKey) => GAMES.find((g) => g.key === game)!.path;
-const fromHash = (): GameKey | null => {
-  const h = decodeURIComponent(location.hash.slice(1));
-  return OFFERED.find((g) => g.path === h)?.key ?? null;
+/** `/#hearts`, where a chosen game once lived: an old link or bookmark goes on to the game itself. */
+const fromHash = (): GameInfo | undefined => {
+  try {
+    const h = decodeURIComponent(location.hash.slice(1));
+    return OFFERED.find((g) => g.path === h);
+  } catch {
+    return undefined;
+  }
 };
 
-/** Where Solo and Start a Table go: the game's own address, told what to do there. */
-export const goHref = (game: GameKey, go: 'play' | 'resume' | 'table') => `${gameHref(pathOf(game))}?go=${go}`;
-
 export function Splash() {
-  // The chosen game lives in the address, so Back returns to the directory.
-  const [chosen, setChosen] = useState<GameKey | null>(fromHash);
-
+  const [old] = useState(fromHash);
   useEffect(() => {
     document.title = 'tiny-deal';
-    const on = () => setChosen(fromHash());
-    window.addEventListener('popstate', on);
-    return () => window.removeEventListener('popstate', on);
-  }, []);
-
-  const choose = (game: GameKey | null) => {
-    history.pushState(
-      null,
-      '',
-      game ? `#${pathOf(game)}` : location.pathname,
-    );
-    setChosen(game);
-  };
+    // Home is where a hand is put down: from here a game opens on its own screen, not in the middle of it.
+    putDown();
+    if (old) location.replace(gameHref(old.path));
+  }, [old]);
 
   const [prefs, setPrefs] = useState<Prefs>(loadPrefs);
   const [settings, setSettings] = useState(false);
-
   const onPrefs = (p: Prefs) => {
     setPrefs(p);
     savePrefs(p);
     applyLook(p.look);
   };
 
-  const behind = useBehind(chosen);
-  const info = chosen
-    ? GAMES.find((g) => g.key === chosen)!
-    : null;
-
-  const unfinished = useMemo(
-    () => (chosen ? hasUnfinished(chosen) : false),
-    [chosen],
-  );
-
-  const wordmark = (
-    <h1 className="splash__wordmark" aria-label="tiny-deal">
-      tiny
-      <SuitMark suit="D" />
-      deal
-    </h1>
-  );
-
+  if (old) return null;
   return (
-    <div
-      className={`splash ${
-        info ? 'splash--game' : 'splash--directory'
-      }`}
-      data-behind={behind.game}
-    >
+    <div className="splash splash--directory">
       <div className="splash__bar">
-        {info && (
-          <button
-            type="button"
-            className="splash__back"
-            aria-label="Back to Home"
-            onClick={() => choose(null)}
-          >
-            <span
-              className="splash__back-arrow"
-              aria-hidden="true"
-            />
-            Home
-          </button>
-        )}
-
-        <FeltBar
-          open={settings ? 'gear' : null}
-          onSettings={() => setSettings(true)}
-        />
+        <FeltBar open={settings ? 'gear' : null} onSettings={() => setSettings(true)} />
       </div>
-
       <main className="splash__menu">
-        {info ? (
-          <>
-            <div className="splash__identity">
-              <LiveHand
-                layerKey={
-                  behind.layers.find((l) => !l.leaving)!.key
-                }
-              >
-                <BackdropContext.Provider value={true}>
-                  {behind.layers.map((l) =>
-                    l.game === info.key ? (
-                      <Layer key={l.key} leaving={l.leaving}>
-                        <Quietly onError={behind.next}>
-                          <Backdrop
-                            game={l.game}
-                            start={!l.pending}
-                            onOver={behind.next}
-                          />
-                        </Quietly>
-                      </Layer>
-                    ) : null,
-                  )}
-                </BackdropContext.Provider>
-              </LiveHand>
-
-              {wordmark}
-            </div>
-
-            <GameChoices
-              info={info}
-              unfinished={unfinished}
-            />
-          </>
-        ) : (
-          <>
-            <HomeHand />
-            {wordmark}
-            <Directory onChoose={choose} />
-          </>
-        )}
+        <HomeHand />
+        <h1 className="splash__wordmark" aria-label="tiny-deal">
+          tiny
+          <SuitMark suit="D" />
+          deal
+        </h1>
+        <Directory />
       </main>
-
-      <Sheet
-        open={settings}
-        title="Player Settings"
-        onClose={() => setSettings(false)}
-      >
+      <Sheet open={settings} title="Player Settings" onClose={() => setSettings(false)}>
         <Settings prefs={prefs} onPrefs={onPrefs} />
       </Sheet>
     </div>
-  );
-}
-
-/**
- * Home's hand, alive.
- *
- * The replay still has a whole viewport in which to lay out its real
- * table. Only the aperture around our seat is visible. Align to the
- * felt, not to the viewport: the scoreboard occupies a strip on a
- * phone and a column on a wide laptop.
- *
- * Translate the scene, never scale it. In particular, the difference
- * between any two card/deck client rects remains a distance in the
- * match's own CSS pixels.
- */
-function LiveHand({
-  layerKey,
-  children,
-}: {
-  layerKey: number;
-  children: ReactNode;
-}) {
-  const stage = useRef<HTMLDivElement>(null);
-
-  useLayoutEffect(() => {
-    const el = stage.current;
-    if (!el) return;
-
-    let resize: ResizeObserver | undefined;
-
-    const attach = () => {
-      const felt = el.querySelector<HTMLElement>(
-        '.splash__layer:not(.splash__layer--leaving) .felt',
-      );
-
-      // The local controller may not have produced its table yet.
-      if (!felt) return;
-
-      mounted.disconnect();
-
-      const place = () => {
-        const scene = el.getBoundingClientRect();
-        const table = felt.getBoundingClientRect();
-
-        if (!table.width || !table.height) return;
-
-        // Relative measurements cancel any existing translation.
-        // CSS puts the scene's left edge at the aperture's centre,
-        // and its bottom edge at the aperture's bottom.
-        const x = table.left - scene.left + table.width / 2;
-        const y = scene.bottom - table.bottom;
-
-        el.style.setProperty('--live-x', `${-x}px`);
-        el.style.setProperty('--live-y', `${y}px`);
-        el.dataset.placed = '';
-      };
-
-      resize = new ResizeObserver(place);
-      resize.observe(el);
-      resize.observe(felt);
-      place();
-    };
-
-    const mounted = new MutationObserver(attach);
-
-    mounted.observe(el, {
-      childList: true,
-      subtree: true,
-    });
-
-    attach();
-
-    return () => {
-      mounted.disconnect();
-      resize?.disconnect();
-    };
-  }, [layerKey]);
-
-  return (
-    <div
-      className="splash__aperture"
-      aria-hidden="true"
-      inert
-    >
-      <div ref={stage} className="splash__behind">
-        {children}
-      </div>
-    </div>
-  );
-}
-
-/**
- * A directory row, opened.
- *
- * One accent represents the likeliest next action. A saved game takes
- * precedence over starting afresh. The other routes retain the
- * directory's ruled-list vocabulary.
- */
-function GameChoices({
-  info,
-  unfinished,
-}: {
-  info: GameInfo;
-  unfinished: boolean;
-}) {
-  return (
-    <section
-      className="splash__chosen"
-      aria-labelledby="splash-game-name"
-    >
-      <header className="splash__game-heading">
-        <h2
-          id="splash-game-name"
-          className="splash__name"
-        >
-          {info.label}
-        </h2>
-
-        <span className="splash__seats">
-          {seatsText(info)} players
-        </span>
-      </header>
-
-      <div className="splash__go">
-        {unfinished && (
-          <a
-            className="btn btn--primary splash__resume"
-            href={goHref(info.key, 'resume')}
-          >
-            Resume previous game
-          </a>
-        )}
-
-        <a
-          className={
-            unfinished
-              ? 'splash__route splash__play'
-              : 'btn btn--primary splash__play'
-          }
-          href={goHref(info.key, 'play')}
-        >
-          {unfinished ? (
-            <>
-              <span>Play now</span>
-
-              <span className="splash__route-note">
-                New game
-              </span>
-
-              <span
-                className="splash__route-arrow"
-                aria-hidden="true"
-              />
-            </>
-          ) : (
-            'Play now'
-          )}
-        </a>
-
-        <a
-          className="splash__route splash__table"
-          href={goHref(info.key, 'table')}
-        >
-          <span>Start a Table</span>
-
-          <span className="splash__route-note">
-            With friends
-          </span>
-
-          <span
-            className="splash__route-arrow"
-            aria-hidden="true"
-          />
-        </a>
-      </div>
-    </section>
   );
 }
 
@@ -372,7 +91,7 @@ const fold = (s: string) =>
 /** How many games the directory lists before it leads with House picks. */
 const HOUSE_PICKS_FROM = 10;
 
-function Directory({ onChoose }: { onChoose(game: GameKey): void }) {
+function Directory() {
   const [query, setQuery] = useState('');
   const az = useMemo(() => [...OFFERED].sort((a, b) => a.label.localeCompare(b.label, 'en')), []);
   const picks = HOUSE_PICKS.map((k) => OFFERED.find((g) => g.key === k)).filter((g): g is GameInfo => !!g);
@@ -380,13 +99,13 @@ function Directory({ onChoose }: { onChoose(game: GameKey): void }) {
   const found = q ? az.filter((g) => fold(g.label).includes(q)) : null;
   const row = (g: GameInfo) => (
     <li key={g.key}>
-      <button type="button" className="splash__game" data-game={g.key} onClick={() => onChoose(g.key)}>
+      <a className="splash__game" data-game={g.key} href={gameHref(g.path)}>
         <span className="splash__gamename">{g.label}</span>
         <span className="splash__seats">{seatsText(g)} players</span>
         <span className="splash__arrow" aria-hidden="true">
           ›
         </span>
-      </button>
+      </a>
     </li>
   );
   return (
@@ -450,63 +169,4 @@ function HomeHand() {
       ))}
     </div>
   );
-}
-
-/**
- * Which match plays behind. With no game chosen, a whole game of each game in turn, starting anywhere; with one
- * chosen, that game's, again and again. `next` is called when the match behind is over.
- *
- * Changing matches never blinks (the owner, 2026-10-26, D2 A: *"the cards all went into a pile, then went in front of
- * the dealer before seamlessly merging into the new replay … the ghost players just toss their cards in and re-deal"*):
- * the table going is kept on top while its cards fly to the deck of the one coming, set up underneath; then in one
- * frame the old goes and the new deals from that deck.
- */
-interface BehindLayer {
-  key: number;
-  game: GameKey;
-  /** The table going: its cards gather, on top. */
-  leaving: boolean;
-  /** The table coming: set up, not yet shown. */
-  pending: boolean;
-}
-
-function useBehind(chosen: GameKey | null): { game: GameKey; layers: BehindLayer[]; next(): void } {
-  const nextKey = useRef(1);
-  const [layers, setLayers] = useState<BehindLayer[]>(() => [
-    { key: 0, game: chosen ?? OFFERED[Math.floor(Math.random() * OFFERED.length)]!.key, leaving: false, pending: false },
-  ]);
-  const current = layers.find((l) => !l.leaving)!;
-  const swap = useRef<number | undefined>(undefined);
-  useEffect(() => () => window.clearTimeout(swap.current), []);
-
-  const switchTo = useCallback((pick: (game: GameKey) => GameKey) => {
-    setLayers((ls) => {
-      const going = ls.find((l) => l.leaving) ?? { ...ls.find((l) => !l.leaving)!, leaving: true, pending: false };
-      const from = ls.find((l) => !l.leaving)!.game;
-      return [{ key: nextKey.current++, game: pick(from), leaving: false, pending: true }, going];
-    });
-    window.clearTimeout(swap.current);
-    swap.current = window.setTimeout(() => setLayers((ls) => ls.filter((l) => !l.leaving).map((l) => ({ ...l, pending: false }))), GATHER_MS);
-  }, []);
-
-  // Choosing a game starts its match at once; going back to all five carries on from there.
-  useEffect(() => {
-    if (chosen && chosen !== current.game) switchTo(() => chosen);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [chosen]);
-  const chosenRef = useRef(chosen);
-  chosenRef.current = chosen;
-  const next = useCallback(() => {
-    window.setTimeout(() => {
-      switchTo((g) => chosenRef.current ?? OFFERED[(OFFERED.findIndex((o) => o.key === g) + 1) % OFFERED.length]!.key);
-    }, HOLD_MS);
-  }, [switchTo]);
-  return { game: current.game, layers, next };
-}
-
-/** One game's match behind the menu: its reference match, at a staged local table (never saved). */
-function Backdrop({ game, start, onOver }: { game: GameKey; /** Shown and dealt: until then only set up, under the table going. */ start: boolean; onOver(): void }) {
-  const view = useLocalRoom(game, true).room;
-  const played = view && view.phase !== 'seating' ? (view.games[view.games.length - 1] ?? null) : null;
-  return view && played ? <MatchTable view={view} played={played} match={GAME_UI[game].backdrop!} me={0} start={start} onOver={onOver} /> : null;
 }

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /**
- * The house rules a table deals by (docs/architecture.md, *House rules*). The table chooses them at seating
- * (TableRules.tsx) and its room keeps them; a table this tab opens starts with those its address asks for:
+ * The house rules a table deals by (docs/architecture.md, *House rules*). They are chosen on the game's screen
+ * (RulesSheet.tsx) and its room keeps them; a table this tab opens starts with yours (myRules.ts), then those its address asks for:
  * `?rules=jack:off`, `?rules=wild:none`, several with commas. The address's are kept for the tab, since a table changes
  * the address as it goes; `?rules=` on its own clears them. Never read on the released site: there, rules are chosen at the
  * table.
@@ -13,6 +13,7 @@ import { SEATS_RULE, type GameKey, type GameView, type TableRuleSet } from '../r
 import { canonical } from '../rooms/sync';
 import { APP_CHANNEL } from '../version';
 import { DEMO, demo, rulesTurn } from './demo/mode';
+import { loadMyRules } from './myRules';
 import { STAGE } from './stage';
 
 const KEY = 'whimsy-whist:rules';
@@ -70,6 +71,11 @@ export function askedRules(game: GameKey): Record<string, RuleValue> {
     return { ...all[rulesTurn(demo(), all.length)] };
   }
   return rulesAsked(tableRules(game), ASKED);
+}
+
+/** What a game or a table you start begins with: your house rules (myRules.ts), under whatever the address asks for. */
+export function startingRules(game: GameKey): Record<string, RuleValue> {
+  return { ...(STAGE !== null ? {} : loadMyRules(game)), ...askedRules(game) };
 }
 
 /** What the demo's panel offers of a game's rules: each in turn, then each by itself, in words, as `?rules=` asks for it. Empty for a game with none. */

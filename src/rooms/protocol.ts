@@ -362,6 +362,8 @@ export interface RoomView {
   levelNews: { n: number; by: number; name: string; level: Level } | null;
   /** The latest change to the table's rules, for the same: it cleared everyone's Ready, so everyone is told whose it was. */
   ruleNews: { n: number; by: number; key: string; value: string | number | boolean } | null;
+  /** Who last changed each rule here, by person id; a rule nobody has touched is missing. Missing altogether from a server older than it. */
+  ruleBy?: Record<string, number>;
   /**
    * Seating only: milliseconds until the table deals, once everyone is
    * Ready; null while anyone is not. Relative, so clocks need not agree.

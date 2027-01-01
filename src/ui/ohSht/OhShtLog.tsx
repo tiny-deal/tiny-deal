@@ -25,7 +25,11 @@ export function OhShtLog({ game, story, names, settled }: { game: OhShtState; st
         seats={game.rules.seats}
         after={
           <p className="hint">
-            Bid how many tricks you will take, then take exactly that many: a made bid scores 10 plus the bid, a missed one nothing. The Dealer bids last and may not
+            Bid how many tricks you will take, then take exactly that many:{' '}
+            {game.rules.scoring === 'glassman'
+              ? 'every trick scores 1, and a made bid 10 more, or for a made zero, 5 plus the cards dealt.'
+              : 'a made bid scores 10 plus the bid, a missed one nothing.'}{' '}
+            The Dealer bids last and may not
             make the bids add up to the tricks. One card each, up to {WORDS[hands]}: {hands} hands.
           </p>
         }

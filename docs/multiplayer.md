@@ -373,17 +373,19 @@ For judging how the table behaves while somebody else is thinking, dithering or 
 opens a table with Sam at it. The rooms API runs inside the page (`handle()` over the in-memory store), and Sam speaks
 to it as a browser does, so everything on your side is the real thing: polling, the log, a lost seat. It is this
 build's own server, so a branch preview's room changes work in it at once; the real rooms API changes only on `main`.
-Nothing at that table is recorded or sent, and a reload starts it again.
+Nothing at that table is recorded or sent. Invited tables last as long as the tab, so their links work in it; any other starts again on a reload.
 
 Sam runs a script: a name, or steps parted by `;`, times in seconds.
 
 - By address: `hearts?friend=drops`, `hearts?friend=wait 3;rule to 100;ready`. The tab remembers it until `?friend=off`.
+- `hearts?friend=invited` starts you alone: Sam comes a few seconds after you copy the link or show the code, as a friend would.
 - From the tab under the felt's top band, which also has every step as a button.
 - In a probe or a console: `__friend.run('dither')` starts a script; `__friend.tell('quiet')` does a step now.
 
 | Steps | |
 |---|---|
 | `ready` `unready` `rule` `rule to 100` `level` `shuffle` `ghost` `sit` | at seating |
+| `take` `leave` | take an AI's seat in the hand being played; go, the AI taking over at once |
 | `think 2 8` `hold` `go` | how long Sam takes over each move; do nothing, until time runs out; move now, or take the seat back |
 | `quiet` `back` | Sam's signal goes, and returns (30 seconds loses the seat) |
 | `youquiet` `youback` `lag 2` | yours does; every request takes 2 seconds |

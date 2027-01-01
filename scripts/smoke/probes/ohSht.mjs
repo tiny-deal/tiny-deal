@@ -4,9 +4,10 @@
  * the deal has landed and the pack set aside with it, out of every column, a bid by tapping a number, the trick a
  * pile in the middle where no card ever covers another's index, every seat's result on its bid chip, the plain
  * score sheet in the log, and hand 2 dealt by you, the Dealer, with your forbidden number
- * struck. The five-seat table is a fixed canvas: nothing in a column moves as cards leave it and bids are said.
+ * struck. The five-seat table is a fixed canvas: nothing in a column moves as cards leave it and bids are said. Then a
+ * made zero by either *Scoring* (Standard, Alternate), and a game dealt from the rules menu by the other one.
  */
-import { open, shot, until, wait, tapCard } from '../lib.mjs';
+import { BASE, open, setRule, shot, until, VIEWS, wait, tapCard } from '../lib.mjs';
 
 /** Everything the driver needs about the table, in one round trip. */
 const state = (page) =>
@@ -168,5 +169,32 @@ export default {
 
     check('no console errors', page.errors.length === 0, page.errors.slice(0, 3));
     await page.context().close();
+
+    // --- Scoring: the reference match's eight-card hand, where you missed a bid of 2 with 4 tricks and seats 1 and 3 made a zero.
+    for (const [path, unders] of [['?stage=replay#227', '+0,+10,+13,+10,+11'], ['?stage=replay&scoring=glassman#227', '+4,+13,+13,+13,+11']]) {
+      const p = await open(browser, { view: 'phone', path: `/oh-sht${path}` });
+      const said = (await p.locator('.strip__under').allInnerTexts()).map((t) => t.trim()).join();
+      check(`${path}: a made zero and a missed bid score what the table says`, said === unders, said);
+      await shot(p, `ohsht-phone-zero-${unders.includes('10') ? 'standard' : 'alternate'}`);
+      await p.context().close();
+    }
+    // --- Chosen in the rules menu, and a game is dealt by it.
+    const r = await (await browser.newContext(VIEWS.phone)).newPage();
+    r.errors = [];
+    r.on('pageerror', (e) => r.errors.push(String(e)));
+    await r.goto(`${BASE}/oh-sht`);
+    await r.locator('.seating__row--rules').click();
+    await wait(r, 400);
+    const credit = await r.locator('.rules__rule[data-rule="scoring"] .rules__note').innerText();
+    check('the menu credits the Alternate scoring to Matt Glassman', /Alternate is by Matt Glassman/.test(credit), credit);
+    await shot(r, 'ohsht-phone-rules');
+    await r.keyboard.press('Escape');
+    await setRule(r, 'scoring', 'Alternate');
+    await r.locator('.seating__ready').click();
+    await r.locator('.strip').click();
+    const how = r.getByText('for a made zero, 5 plus the cards dealt');
+    check('a game dealt from the menu’s other choice says so in its log', await until(r, async () => (await how.count()) === 1), await r.locator('.sheet').allInnerTexts());
+    check('and no console errors', r.errors.length === 0, r.errors.slice(0, 3));
+    await r.context().close();
   },
 };

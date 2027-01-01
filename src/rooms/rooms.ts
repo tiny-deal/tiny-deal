@@ -210,6 +210,7 @@ function view(room: StoredRoom, now: number, index: number, you: number | null):
     names: previewCast.map((c) => (c === null ? null : 'AI')),
     levelNews: room.levelNews ?? null,
     ruleNews: room.ruleNews ?? null,
+    ruleBy: room.ruleBy ?? {},
     resolveIn: seating && room.resolveAt !== null ? Math.max(0, room.resolveAt - now) : null,
     overIn: room.phase === 'over' && room.overUntil ? Math.max(0, room.overUntil - now) : null,
     recorded: willRecord(room.people, recordedIds),
@@ -445,7 +446,7 @@ export async function createRoom(store: RoomStore, ids: Ids, now: number, body: 
   // The seed is the one thing a client may choose, so "play this deal with
   // me" works. It is not secret — see the honour-system note in the doc.
   const seed = typeof b.seed === 'number' && Number.isInteger(b.seed) && b.seed >= 0 ? b.seed >>> 0 : Math.floor(ids.random() * 0xffffffff) >>> 0;
-  const arrangement = Math.floor(ids.random() * 0xffffffff) >>> 0;
+  let arrangement = Math.floor(ids.random() * 0xffffffff) >>> 0;
   const rules = cleanRules(b.rules);
   const n = seatsFor(b.game, rules);
   const expiresAt = Math.floor((now + ROOM_TTL_MS) / 1000);
@@ -458,6 +459,9 @@ export async function createRoom(store: RoomStore, ids: Ids, now: number, body: 
   const dealer = typeof b.dealer === 'number' && Number.isInteger(b.dealer) && b.dealer >= 0 && b.dealer < n ? b.dealer : null;
   const actions = Array.isArray(b.actions) ? b.actions : null;
   const seeded = dealer !== null && actions !== null;
+  // You were seat 0 where the hand was dealt, so an order of chairs that puts you there, or you would be given somebody
+  // else's cards. The next one along that does: a few tries.
+  if (seeded) while (arrange(arrangement, [0], n)[0] !== 0) arrangement = (arrangement + 1) >>> 0;
   // The table's AIs (plan 17): the ones a browser brings (solo's own, carried
   // into the room an invite opens, under the names its game gave them), or
   // drawn fresh. Like the seed, a client may choose them; they are only names
@@ -725,6 +729,7 @@ export async function moveRoom(store: RoomStore, ids: Ids, now: number, id: stri
         if (!(key in rules) && Object.keys(rules).length >= MAX_TABLE_RULES) throw new RoomError(400, 'too many rules');
         r.rules = { ...rules, [key]: value };
         r.ruleNews = { n: (r.ruleNews?.n ?? 0) + 1, by: p.id, key, value };
+        r.ruleBy = { ...r.ruleBy, [key]: p.id };
         // Everyone agreed to a different game: they say so again (the owner, 2026-12-22).
         for (const q of r.people) q.ready = false;
         break;

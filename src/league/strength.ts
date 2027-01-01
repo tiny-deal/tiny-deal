@@ -51,7 +51,13 @@ export const STRENGTH: Record<GameKey, GameStrength> = {
   'ninety-nine': FIRST('easy@2', 'medium@2', 'engine@1'),
   'oh-sht': FIRST('easy@1', 'medium@1', 'hard@1'),
   schnapsen: FIRST('easy@2', 'medium@2', 'engine@1'),
-  'oceans-eleven': FIRST('easy@1', 'medium@1', 'hard@1'),
+  'oceans-eleven': {
+    anchor: 'medium@1',
+    levels: [
+      { since: null, easy: 'easy@1', medium: 'medium@1', hard: 'hard@1' },
+      { since: '6034ccf', easy: 'easy@2', medium: 'medium@2', hard: 'hard@2' },
+    ],
+  },
   'knockout-whist': FIRST('easy@1', 'medium@1', 'hard@1'),
   spades: FIRST('easy@1', 'medium@1', 'hard@1'),
 };

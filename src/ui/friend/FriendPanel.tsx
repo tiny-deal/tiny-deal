@@ -7,12 +7,13 @@
 import { useEffect, useState } from 'react';
 import type { GameKey } from '../../rooms/protocol';
 import type { Friend } from './friend';
-import { friendTable } from '.';
-import { setFriend } from './mode';
+import { friendNow, friendTable } from '.';
+import { FRIEND, INVITED, setFriend } from './mode';
 import { SCRIPTS } from './script';
 
 const NOW: readonly { group: string; does: readonly (readonly [label: string, step: string])[] }[] = [
   { group: 'Between games', does: [['Ready', 'ready'], ['Not ready', 'unready'], ['Change a rule', 'rule'], ['Change an AI', 'level'], ['Shuffle', 'shuffle'], ['Watch', 'ghost'], ['Sit down', 'sit']] },
+  { group: 'In a hand', does: [['Take a seat', 'take'], ['Leave', 'leave'], ['Come back', 'back']] },
   { group: 'Their move', does: [['Hold it', 'hold'], ['Move now', 'go']] },
   { group: 'Ending', does: [['Vote to end', 'stop'], ['Take it back', 'unstop'], ['Next game', 'onward']] },
   { group: 'Their signal', does: [['Drop', 'quiet'], ['Return', 'back']] },
@@ -24,7 +25,10 @@ export function FriendPanel({ game }: { game: GameKey }) {
   const [status, setStatus] = useState('');
   const [open, setOpen] = useState(false);
   useEffect(() => {
-    void friendTable(game).then((t) => setTheirs(t.friend));
+    if (FRIEND !== INVITED) return void friendTable(game).then((t) => setTheirs(t.friend));
+    // Nobody until they are invited, and somebody new for each table.
+    const t = window.setInterval(() => setTheirs(friendNow()), 250);
+    return () => window.clearInterval(t);
   }, [game]);
   useEffect(() => {
     if (!friend) return;
@@ -33,6 +37,14 @@ export function FriendPanel({ game }: { game: GameKey }) {
     const t = window.setInterval(say, 250);
     return () => window.clearInterval(t);
   }, [friend]);
+  if (!friend && FRIEND === INVITED)
+    return (
+      <div className="friend">
+        <button type="button" className="friend__tab" onClick={() => setFriend(false)} title="Play without Sam">
+          Invite Sam
+        </button>
+      </div>
+    );
   if (!friend) return null;
 
   const act = (fn: () => void) => () => {

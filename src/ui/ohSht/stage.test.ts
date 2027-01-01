@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { describe, expect, it } from 'vitest';
 import { FULL_DECK } from '../../engine/cards';
-import { forbiddenBid, handSizes, replayOhSht, seatsAt, type Seat } from '../../engine/ohSht';
+import { forbiddenBid, handSizes, OH_SHT_RULES, replayOhSht, seatsAt, type Seat } from '../../engine/ohSht';
 import { dealerAtStart } from '../../engine/spec';
 import { OH_SHT_REFERENCE, OH_SHT_SCENES, ohShtReplay, ohShtScene } from './stage';
 
@@ -17,7 +17,7 @@ describe.each([4, 5, 6])('Oh Sh*t’s constructed scenes (the Max Clutter board)
     for (const name of OH_SHT_SCENES) {
       const { game } = at(name);
       const firstDealer = dealerAtStart(game.dealer, game.handIndex, n);
-      const replayed = replayOhSht(game.seed, firstDealer as Seat, game.actions, { seats: n });
+      const replayed = replayOhSht(game.seed, firstDealer as Seat, game.actions, { ...OH_SHT_RULES, seats: n });
       expect(replayed.score).toEqual(game.score);
       expect(replayed.results).toEqual(game.results);
       expect(replayed.bids).toEqual(game.bids);

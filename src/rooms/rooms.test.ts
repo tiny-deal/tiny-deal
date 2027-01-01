@@ -146,6 +146,15 @@ describe('seeded creation (docs/plans/02-unify.md)', () => {
     expect(polled.actions.map((a) => ({ seat: a.seat, action: a.action }))).toEqual(actions);
   });
 
+  it('leaves you in the seat you were dealt, whatever the draw', async () => {
+    for (const game of ['german-whist', 'hearts'] as const) {
+      for (let i = 0; i < 20; i++) {
+        const r = await createRoom(store, ids, now, { game, name: 'You', seed: 42, dealer: 1, actions: [] });
+        expect(r.room.games[0]!.seats.indexOf(r.you)).toBe(0);
+      }
+    }
+  });
+
   it('refuses a seat out of range, or an action missing from the body', async () => {
     expect(await refusal(createRoom(store, ids, now, { game: 'german-whist', seed: 42, dealer: 1, actions: [{ seat: 5, action: { type: 'play', card: 'AS' } }] }))).toBe(400);
     expect(await refusal(createRoom(store, ids, now, { game: 'german-whist', seed: 42, dealer: 1, actions: [{ seat: 0 }] }))).toBe(400);
@@ -718,6 +727,16 @@ describe('the table’s rules, by anarchy (ADR 0010)', () => {
     // Saying the same again changes nothing, so it costs nobody their Ready.
     await move(id, miriam.token, { type: 'ready', ready: true });
     expect(at(await move(id, sam.token, { type: 'rule', key: 'to', value: 100 }), miriam.you).ready).toBe(true);
+  });
+
+  it('remembers who changed each rule last, and says nobody did the ones it opened with', async () => {
+    const { id, people } = await sitDown('hearts', ['Sam']);
+    const [miriam, sam] = [people[0]!, people[1]!];
+    expect((await poll(id)).room.ruleBy ?? {}).toEqual({});
+    await move(id, miriam.token, { type: 'rule', key: 'to', value: 100 });
+    await move(id, sam.token, { type: 'rule', key: 'jack', value: false });
+    expect((await poll(id)).room.ruleBy).toEqual({ to: miriam.you, jack: sam.you });
+    expect((await move(id, sam.token, { type: 'rule', key: 'to', value: 50 })).ruleBy).toEqual({ to: sam.you, jack: sam.you });
   });
 
   it('stops the countdown, and the game drawn carries the rules; the next one keeps them', async () => {

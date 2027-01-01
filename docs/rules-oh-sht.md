@@ -90,10 +90,38 @@ variant of playing on with extra hands is not played.
 Chosen at the table, before the deal (ADR 0010):
 
 - **Seats**: 4, **5** or 6 (ADR 0014). Never fewer than the people sitting.
+- **Scoring** (`scoring`): **Standard**, or Alternate.
+
+### Scoring: Standard or Alternate
+
+**Standard** is the scoring above, this app's own and the default.
+
+**Alternate** is Matt Glassman's, and the menu credits him (in the log and the code it
+is `glassman`). It comes from the posted draft of his book on the game,
+which he calls Oh Hell (the owner, 2027-01-01; he also writes about it in
+[On the properties of great card games](https://fivepoints.mattglassman.net/p/on-the-properties-of-great-card-games)):
+
+- Every trick taken scores **1**, whether or not the bid is made.
+- A made bid of one or more scores **10** more.
+- A made zero scores **5 plus the cards dealt each** that hand: 6 in the first
+  hand, 15 in a hand of ten.
+
+So in a hand of eight, a made four scores 14, a bid of one that took two scores
+2, a zero that took one scores 1, and a made zero scores 13. (One of the draft's
+examples gives 2 points to a bid of two that took one; its rule says 1, and the
+rule is what is played.)
+
+Two things change at the table. A zero is worth less than the Standard 10 in
+hands of one to four cards, the same in the hand of five, and more after it.
+And a missed bid still has something to play for: every trick left is a point,
+and the AIs go on taking them.
+
+The draft counts a zero by the *round*. Here the hands go one card up to ten,
+so the round's number and the cards dealt are the same.
 
 ## Not played here
 
 Simultaneous bidding, no-trump hands, a fixed trump suit (Brad Wilson's version
 has spades always trump), the one-card hand held to the forehead, jokers,
-other scoring systems, and three players or seven. Table rules are where any
+any other scoring system, and three players or seven. Table rules are where any
 of these would come back.

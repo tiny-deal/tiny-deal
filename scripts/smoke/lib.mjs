@@ -79,6 +79,28 @@ export async function open(browser, { view = 'laptop', game = 'whist', path, pre
   return page;
 }
 
+/**
+ * From a game's own screen to a table others can reach: Invite friends, then *Show QR code* or *Copy link*, either of which
+ * opens the table and goes there, where the panel comes up again. It is closed here.
+ */
+export async function openTable(page, how = 'show') {
+  await page.locator('.seating__row--invite').click();
+  await page.locator(`.invite__${how}`).click();
+  await page.waitForURL(/[?&]table/, { timeout: 15_000 });
+  await page.waitForSelector('.sheet .invite');
+  await page.keyboard.press('Escape');
+  await page.waitForSelector('.invite', { state: 'detached' });
+  await page.waitForSelector('.seating__table');
+}
+
+/** Turn one house rule, in whichever menu this screen has, and shut it. */
+export async function setRule(page, key, label) {
+  await page.locator('.seating__row--rules').click();
+  await page.locator(`.rules__rule[data-rule="${key}"]`).getByRole('radio', { name: label, exact: true }).click();
+  await page.keyboard.press('Escape');
+  await page.waitForSelector('.rules', { state: 'detached' });
+}
+
 export function shot(page, name, clip) {
   return page.screenshot({ path: join(OUT, `${name}.png`), ...(clip ? { clip } : {}) });
 }

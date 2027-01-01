@@ -1,42 +1,39 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /**
- * A room's table between games: seating. Everyone who followed the link is
- * already in a chair; what's left is a name, a vote for the next game, and
- * Ready. When everyone is Ready the table counts down and deals — after a
- * moment in which the shuffle still works and a split vote is drawn
- * (docs/flows.md: one table for everyone, Arriving, the shuffle, next-game
- * anarchy).
+ * A game's screen (ADR 0023): where you land when you choose a game, and where a table is between games. One screen for
+ * both, because alone or with friends it is the same table: its name, everyone at their seats, and what you can do in
+ * the middle of them, with your own chair at the bottom as it will be in the game.
  *
- * Your chair is at the bottom, as it will be in the game, and your name is
- * its label, edited in place. The others sit where the shuffle has put them.
- * The game choices are in the middle of the table, the invite along the top,
- * and the strip under the felt says who the table is waiting on — the same
- * three places a game uses for the same three kinds of thing.
+ * Alone, the gold button deals at once: *Resume* when a game of it was left unfinished, else *Play now*. At a table
+ * others can reach, it is *Ready*, and the table deals when everyone is (docs/flows.md: one table for everyone,
+ * Arriving, the shuffle). Under it, one row each: inviting, the rules, and at a real table the shuffle. A row opens a
+ * sheet; nothing here lists what is in it.
  *
- * The rules (who is seated, what fits, how the draw goes) are the server's,
- * in src/rooms/table.ts. This renders them.
+ * The rules of a room (who is seated, what fits) are the server's, in src/rooms/table.ts. This renders them.
  */
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
-import type { CastMember, GameKey, GameView, PersonView, RoomView } from '../rooms/protocol';
+import { gameEntry, type GameKey, type GameView, type PersonView, type RoomView } from '../rooms/protocol';
 import { DEMO } from './demo/mode';
 import { Felt, FeltBar } from './Felt';
-import { InviteCard } from './InviteCard';
-import { TableRules } from './TableRules';
+import { CardBack, CardView } from './CardView';
+import { InvitePanel, takeAsked } from './InvitePanel';
+import { RulesSheet, rulesOffered } from './RulesSheet';
+import type { LocalRoomExtra, PausedGame } from './useLocalRoom';
+import { sortCards } from '../engine/cards';
 import { gameLabel, homeHref } from './gameList';
-import { inviteActions, saveName, type InviteActions } from './rooms';
+import { inviteActions, saveName, soloHref, type InviteActions } from './rooms';
 import { Settings } from './Settings';
 import { Sheet } from './Sheet';
 import { TableSheet, type TableParts } from './TableSheet';
 import { applyLook } from './look';
 import { loadPrefs, savePrefs, type Prefs } from './storage';
-import { Seg, Strip } from './Strip';
-import { GONE, type RoomController } from './useRoom';
+import { Seg, Strip, type ScoreColumn } from './Strip';
+import { GONE, PACKED_UP, type RoomController } from './useRoom';
 import type { Go } from './Root';
 import { DEFAULT_LEVEL, DIFFICULTY_LABEL, type Level } from '../ai/types';
 import { LevelDots, useLevelTap } from './useLevelTap';
 import { useTableNews } from './aiSeats';
 import { aiLines, aiName, aiPhrase } from './roomNames';
-import { sharedSince } from './roomCode';
 
 /** Where each seat sits, counting round the table from yours. */
 const PLACES: Record<number, readonly string[]> = {
@@ -101,7 +98,7 @@ function usePrefs(): [Prefs, (p: Prefs) => void] {
 const goHome = () => location.assign(homeHref());
 
 /** The felt with a room's band, the same as a game's: the frame every room phase that isn't a game sits in. */
-function RoomFelt({ title, table, strip, children }: { title: string; table?: TableParts; strip?: ReactNode; children: ReactNode }) {
+function RoomFelt({ title, table, strip, lobby, sheets, children }: { title: string; table?: TableParts; strip?: ReactNode; /** The game's own screen writes its name large, so the band's door to it waits for the deal. */ lobby?: boolean; sheets?: ReactNode; children: ReactNode }) {
   const [prefs, setPrefs] = usePrefs();
   const [open, setOpen] = useState<'title' | 'gear' | null>(null);
   const close = useCallback(() => setOpen(null), []);
@@ -110,7 +107,7 @@ function RoomFelt({ title, table, strip, children }: { title: string; table?: Ta
   const onHome = table?.leaves ? toTable : goHome;
   return (
     <>
-      <Felt bar={<FeltBar game={title} onTable={toTable} onHome={onHome} open={open} onSettings={() => setOpen('gear')} />} strip={strip}>
+      <Felt bar={<FeltBar game={title} onTable={toTable} onHome={onHome} open={open} onSettings={() => setOpen('gear')} lobby={lobby} />} strip={strip}>
         {children}
       </Felt>
       <Sheet open={open === 'gear'} title="Player Settings" onClose={close}>
@@ -121,13 +118,14 @@ function RoomFelt({ title, table, strip, children }: { title: string; table?: Ta
           <TableSheet table={table} />
         </Sheet>
       )}
+      {sheets}
     </>
   );
 }
 
 /** The table's sheet between games: no game to end. Going anywhere from a real table leaves it. */
 function tableParts(playing: string, code: string | null, invite: InviteActions): TableParts {
-  return { playing, code, stop: null, invite: invite.getUrl, afterInvite: invite.afterShare, goHome, leaves: code !== null };
+  return { playing, code, stop: null, invite, goHome, leaves: code !== null };
 }
 
 /**
@@ -146,18 +144,19 @@ function useGo(go: Go, code: string | null, room: RoomController, used?: () => v
   }, [go, code, ready, room, used]);
 }
 
-/** Nothing to seat yet: arriving, or a room that has gone. Never true for a
- *  local table, which has nothing to arrive at or lose. */
+/** The table with nothing on it yet: arriving, or a room that has gone. Never the second for a
+ *  local table, which has nothing to lose. */
 function Arriving({ code, room, game }: { code: string | null; room: RoomController; game: GameKey }) {
   return (
-    <RoomFelt title={gameLabel(game)}>
+    <RoomFelt title={gameLabel(game)} lobby>
       <div className="seating seating--note">
+        <h1 className="seating__title">{gameLabel(game)}</h1>
         <p className="seating__note" role="status">
-          {room.gone ? GONE : (room.error ?? (code ? 'Taking your seat…' : 'Setting up the table…'))}
+          {room.gone ? PACKED_UP : (room.error ?? (code ? 'Taking your seat…' : 'Setting up the table…'))}
         </p>
         {room.gone && (
-          <a className="btn btn--primary btn--play" href={homeHref()}>
-            Home
+          <a className="btn btn--primary btn--play" href={soloHref(game)}>
+            Play {gameLabel(game)}
           </a>
         )}
       </div>
@@ -165,19 +164,60 @@ function Arriving({ code, room, game }: { code: string | null; room: RoomControl
   );
 }
 
+/** One thing to do, on a line of its own under the gold button. */
+function Row({ name, label, note, opens, disabled, onClick }: { name: string; label: string; note?: string | null; /** It opens a sheet, or goes somewhere: the chevron. */ opens?: boolean; disabled?: boolean; onClick(): void }) {
+  return (
+    <button type="button" className={`seating__row seating__row--${name}`} disabled={disabled} aria-haspopup={opens ? 'dialog' : undefined} onClick={onClick}>
+      <span>{label}</span>
+      {note && <span className="seating__rownote">{note}</span>}
+      {opens && <span className="seating__chev" aria-hidden="true" />}
+    </button>
+  );
+}
+
+/** What lies in front of you, alone: the pack, or the hand you left. Scenery: neither can be tapped. */
+function InFront({ paused }: { paused: PausedGame | null }) {
+  const hand = paused ? sortCards(paused.hand) : [];
+  return (
+    <div className="seating__cards" aria-hidden="true" inert>
+      {hand.length > 0 ? (
+        <div className="seating__hand" style={{ '--n': hand.length } as CSSProperties}>
+          {hand.map((card, i) => (
+            <CardView key={card} card={card} size="hand" style={{ '--i': i - (hand.length - 1) / 2 } as CSSProperties} />
+          ))}
+        </div>
+      ) : (
+        <div className="seating__pack">
+          <CardBack size="hand" />
+          <CardBack size="hand" />
+          <CardBack size="hand" />
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** The scoreboard of the game waiting to be resumed, in the strip it will have: yours first, then round the table. */
+function pausedColumns(game: GameKey, paused: PausedGame): ScoreColumn[] {
+  const name = (seat: number) => paused.names[seat] ?? 'You';
+  const sides = gameEntry(game).teams ? [[0, 2], [1, 3]] : paused.scores.map((_, seat) => [seat]);
+  return sides.map((seats) => ({ name: seats.map(name).join(' & '), total: paused.scores[seats[0]!] ?? '–', me: seats.includes(0) }));
+}
+
 export function Seating({
   code,
   room,
+  local = null,
   game,
   go = null,
-  goLocal,
   goUsed,
 }: {
   code: string | null;
   room: RoomController;
+  /** What only your own table can do: resume. */
+  local?: LocalRoomExtra | null;
   game: GameKey;
   go?: Go;
-  goLocal?(cast: readonly CastMember[]): void;
   /** Called once the arrival's ask is acted on, so it never acts again. */
   goUsed?(): void;
 }) {
@@ -189,8 +229,13 @@ export function Seating({
   const news = useTableNews(view, me?.you ?? null);
   /** Everyone seen in a chair at this seating. */
   const seen = useRef(new Set<number>());
+  // Your own table opened this one to invite somebody: the panel comes up again here, saying what was done.
+  const [asked] = useState(() => (code === null ? null : takeAsked()));
+  const [sheet, setSheet] = useState<'invite' | 'rules' | null>(asked && 'invite');
+  const shut = useCallback(() => setSheet(null), []);
   if (!view || !me || view.phase !== 'seating') return <Arriving code={code} room={room} game={game} />;
 
+  const real = code !== null;
   const you = view.people.find((p) => p.id === me.you)!;
   const seated = view.people.filter((p) => p.role === 'seated');
   const aside = view.people.filter((p) => p.role === 'watching' || p.role === 'ghost');
@@ -199,19 +244,15 @@ export function Seating({
   for (const p of seated) seen.current.add(p.id);
   const lastSeats = view.games[view.games.length - 1]?.seats ?? [];
   const gone = lost.filter((p) => p.id !== me.you && (seen.current.has(p.id) || lastSeats.includes(p.id))).map((p) => p.name || 'Someone');
-  const preview = view.seating;
+  // An unfinished game is shown as it was left, its own seats and names included, while you could resume it.
+  const paused = (!real && you.role === 'seated' && local?.paused) || null;
+  const waiting = paused && paused.names.length !== view.seating.length ? paused.names.map((name) => (name === null ? me.you : null)) : null;
+  const preview = waiting ?? view.seating;
   const n = preview.length;
   const base = Math.max(0, preview.indexOf(me.you));
   const counting = view.resolveIn !== null && seconds !== null;
   const invite = inviteActions(code, room, view.statusQuo);
-
-  // Alone at a Table, a game played, and no link out since it ended: Ready takes it home (D1 A, the owner, 2026-10-26).
-  const alone = view.people.filter((p) => p.role !== 'lapsed').length === 1;
-  // Whether a link went out is read at the tap: a copy changes nothing on screen, so nothing here has drawn since.
-  const home =
-    code !== null && goLocal && alone && you.role === 'seated' && view.games.length > 0
-      ? () => (sharedSince(code, view.games.length) ? void room.move({ type: 'ready', ready: true }) : goLocal(view.cast))
-      : undefined;
+  const ready = (is: boolean) => void room.move({ type: 'ready', ready: is });
 
   const waitingOn = seated.filter((p) => !p.ready).map((p) => (p.id === me.you ? 'you' : p.name || 'someone'));
   const status =
@@ -219,7 +260,7 @@ export function Seating({
       ? 'You were away. Tap “I’m back” to sit down again.'
       : you.role === 'ghost'
         ? seated.length === 0
-          ? 'You’re watching. Ready deals the AIs a game.'
+          ? 'You’re watching. The AIs can play without you.'
           : 'You’re watching. Sit down to play the next game.'
         : you.role === 'watching'
           ? 'The table is full. You’re watching this one.'
@@ -230,13 +271,17 @@ export function Seating({
               ? // The gold outlines say it (ADR 0012); this is for whoever can't see them. The line keeps its height.
                 <>
                   {'\u00a0'}
-                  <span className="strip__unseen">{`Waiting on ${listed(waitingOn)}.`}</span>
+                  {real && <span className="strip__unseen">{`Waiting on ${listed(waitingOn)}.`}</span>}
                 </>
               : 'Everyone is ready.';
+  // Alone nobody is waited on, so the strip is two lines, not two and a blank.
+  const line = !real && you.role === 'seated' && !room.error ? null : status;
   const result = lastResult(view, me.you);
-  const strip = (
+  const strip = paused ? (
+    <Strip columns={pausedColumns(view.statusQuo, paused)} meta={news ? <Seg strong>{news}</Seg> : (room.error ?? 'Unfinished game')} status={<span className="strip__unseen">You left a game unfinished.</span>} />
+  ) : (
     <Strip
-      score={result ?? 'Pull up a chair'}
+      score={result ?? (real ? 'Pull up a chair' : 'New game')}
       meta={
         <>
           {news && <Seg strong>{news}</Seg>}
@@ -246,8 +291,8 @@ export function Seating({
           <Seg>{view.recorded && !DEMO ? 'this game will be recorded' : 'this game won’t be recorded'}</Seg>
         </>
       }
-      status={room.gone ? GONE : (room.error ?? status)}
-      tone={you.role === 'seated' && !you.ready ? 'you' : undefined}
+      status={room.gone ? GONE : (room.error ?? line)}
+      tone={you.role === 'seated' && !you.ready && real ? 'you' : undefined}
     />
   );
 
@@ -256,57 +301,99 @@ export function Seating({
   const opener = view.people.reduce<PersonView | null>((first, p) => (first === null || p.id < first.id ? p : first), null);
   const here = view.people.filter((p) => p.role === 'seated' || p.role === 'watching').length;
   const invited =
-    code && opener && opener.id !== me.you && you.role === 'seated' && !you.ready
+    real && opener && opener.id !== me.you && you.role === 'seated' && !you.ready
       ? `You’re at ${opener.name ? `${opener.name}’s` : 'a friend’s'} table · ${gameLabel(view.statusQuo)} · ${here} here`
       : null;
   const sheetName = (p: PersonView) => (p.id === me.you ? 'you' : p.name || 'someone');
   const table = { ...tableParts(`${gameLabel(view.statusQuo)}, between games`, code, invite), watching: aside.map(sheetName), away: lost.map(sheetName) };
 
+  // The one gold button: what most people came to do. Its room is held when there is nothing to do but watch.
+  const aisOnly = seated.length === 0;
+  const main =
+    you.role === 'lapsed'
+      ? { label: 'I’m back', act: () => void room.move({ type: 'rejoin' }) }
+      : you.role === 'seated' || (you.role === 'ghost' && aisOnly)
+        ? you.ready
+          ? { label: 'Wait, not yet', act: () => ready(false), ready: true }
+          : you.role === 'ghost'
+            ? { label: 'Watch the AIs play', act: () => ready(true) }
+            : real
+              ? { label: 'Ready', act: () => ready(true) }
+              : paused
+                ? { label: 'Resume', act: () => void local?.resume() }
+                : { label: 'Play now', act: () => ready(true) }
+        : null;
+  const open = n - seated.length;
+  const rules = view.rules && rulesOffered(view.statusQuo, real).length > 0;
+
+  const others = Array.from({ length: n }, (_, i) => (base + i) % n).filter((seat) => preview[seat] !== me.you);
+  const sheets = (
+    <>
+      <Sheet open={sheet === 'invite'} title="Invite friends" close="Back to Table" onClose={shut}>
+        <InvitePanel real={real} invite={invite} asked={asked} />
+      </Sheet>
+      <Sheet open={sheet === 'rules'} title={real ? 'Table Rules' : 'My house rules'} close={real ? 'Back to Table' : 'Done'} onClose={shut}>
+        <RulesSheet
+          view={view}
+          you={me.you}
+          real={real}
+          seated={seated.length}
+          seats={view.seating.length}
+          paused={paused !== null}
+          onChoose={you.role === 'seated' ? (key, value) => void room.move({ type: 'rule', key, value }) : undefined}
+        />
+      </Sheet>
+    </>
+  );
+
   return (
-    <RoomFelt title={gameLabel(view.statusQuo)} table={table} strip={strip}>
-      <div className="seating">
+    <RoomFelt title={gameLabel(view.statusQuo)} table={table} strip={strip} sheets={sheets} lobby>
+      <div className={`seating ${real ? 'seating--shared' : ''}`}>
+        <h1 className="seating__title">{gameLabel(view.statusQuo)}</h1>
         <div className={`seating__table seating__table--${n}`}>
-          {/* A rooms server from before rules has none to keep. */}
-          {view.rules && <TableRules game={view.statusQuo} chosen={view.rules} seats={n} seated={seated.length} paced={code !== null} onChoose={you.role === 'seated' ? (key, value) => void room.move({ type: 'rule', key, value }) : undefined} />}
-          {preview.map((owner, seat) => {
-            const place = PLACES[n]![(seat - base + n) % n]!;
-            if (owner === me.you) return <YourSeat key={seat} you={you} room={room} counting={counting ? seconds : null} aisOnly={seated.length === 0} onReady={home} />;
-            if (owner === null)
+          <div className="seating__others">
+            {others.map((seat) => {
+              const owner = preview[seat] ?? null;
+              const place = PLACES[n]![(seat - base + n) % n]!;
+              if (owner !== null) return <Seat key={seat} person={view.people.find((p) => p.id === owner) ?? null} place={place} />;
               return (
                 <AiSeat
                   key={seat}
                   place={place}
-                  name={view.names[seat] ?? 'AI'}
+                  name={paused?.names[seat] ?? view.names[seat] ?? 'AI'}
                   level={view.levels[seat] ?? DEFAULT_LEVEL}
-                  // Players only: "Watchers don't have skin in the game."
-                  onPick={you.role === 'seated' ? (level) => void room.move({ type: 'level', seat, level }) : undefined}
+                  // Players only: "Watchers don't have skin in the game." And only a chair the room has out.
+                  onPick={you.role === 'seated' && !waiting ? (level) => void room.move({ type: 'level', seat, level }) : undefined}
                 />
               );
-            const person = view.people.find((p) => p.id === owner) ?? null;
-            return <Seat key={seat} person={person} place={place} />;
-          })}
+            })}
+          </div>
           <div className="seating__middle">
-            {/* The invite, face down (the owner, 2026-10-26: the QR code where the game's card was; the game is in the door). */}
-            <InviteCard code={code} invite={invite} />
             {/* Its line is always held, so Ready clearing it moves nothing (rule 1). */}
-            {code !== null && <p className="seating__invited">{invited ?? ''}</p>}
-            <div className="seating__row">
-              {seated.length >= 2 && n >= 3 && (
-                <button type="button" className="btn btn--quiet seating__shuffle" onClick={() => void room.move({ type: 'shuffle' })} aria-label="Shuffle the seating">
-                  ⇄ Shuffle seats
+            {real && <p className="seating__invited">{invited ?? ''}</p>}
+            <div className="seating__main">
+              {main && (
+                <button type="button" className={`btn ${main.ready ? 'btn--quiet' : 'btn--primary'} btn--play seating__ready`} aria-pressed={real ? !!main.ready : undefined} onClick={main.act}>
+                  {main.label}
+                </button>
+              )}
+            </div>
+            {paused && <Row name="play" label="Play now" note="New game" onClick={() => ready(true)} />}
+            <Row name="invite" label="Invite friends" note={real ? (open > 0 ? `${open} ${open === 1 ? 'seat' : 'seats'} open` : 'Table full') : null} opens onClick={() => setSheet('invite')} />
+            {rules && <Row name="rules" label={real ? 'Table Rules' : 'My house rules'} opens onClick={() => setSheet('rules')} />}
+            {/* Held from the start, so a friend sitting down moves nothing. */}
+            {real && n >= 3 && <Row name="shuffle" label="Shuffle seats" disabled={seated.length < 2} onClick={() => void room.move({ type: 'shuffle' })} />}
+            {/* The secondary choice, quiet, under everything (the owner, 2026-10-26). */}
+            <div className="seating__aside">
+              {(you.role === 'seated' || you.role === 'ghost') && (
+                <button type="button" className={`btn btn--quiet ${you.role === 'seated' ? 'seating__ghost' : 'seating__sit'}`} onClick={() => void room.move({ type: 'ghost', ghost: you.role === 'seated' })}>
+                  {you.role === 'seated' ? 'Watch instead' : 'Sit down'}
                 </button>
               )}
             </div>
           </div>
-        </div>
-        {preview.indexOf(me.you) < 0 && <YourSeat you={you} room={room} counting={counting ? seconds : null} aisOnly={seated.length === 0} onReady={home} />}
-        {/* The secondary choice, on its own line under everything (the owner, 2026-10-26). */}
-        <div className="seating__aside">
-          {you.role === 'seated' && (
-            <button type="button" className="btn btn--quiet seating__ghost" onClick={() => void room.move({ type: 'ghost', ghost: true })}>
-              Watch instead
-            </button>
-          )}
+          <YourSeat you={you} room={room} counting={counting ? seconds : null} waited={real} />
+          {!real && <InFront paused={paused} />}
         </div>
       </div>
     </RoomFelt>
@@ -356,25 +443,8 @@ function Seat({ person, place }: { person: PersonView | null; place: string }) {
   );
 }
 
-/**
- * Your chair: the same box as every seat, your name on the first line, edited
- * in place (tap it), your state on the second. Under it, the one gold button,
- * Ready, with Watch instead quietly beside it (docs/design.md: your seat).
- */
-function YourSeat({
-  you,
-  room,
-  counting,
-  aisOnly,
-  onReady,
-}: {
-  you: PersonView;
-  room: RoomController;
-  counting: number | null;
-  aisOnly: boolean;
-  /** Ready, when it does something other than say so: a lone Table going home (D1). */
-  onReady?(): void;
-}) {
+/** Your chair: the same box as every seat, your name on the first line, edited in place (tap it), your state on the second. */
+function YourSeat({ you, room, counting, waited }: { you: PersonView; room: RoomController; counting: number | null; /** Others could be waiting on you: the gold outline says so. */ waited: boolean }) {
   const [draft, setDraft] = useState<string | null>(null);
   const input = useRef<HTMLInputElement>(null);
   // Arriving with no name: the one thing to do first is type it.
@@ -395,7 +465,7 @@ function YourSeat({
   const state = !seated ? (you.role === 'lapsed' ? 'away' : 'watching') : you.ready ? '✓ Ready' : null;
   return (
     <div className="seating__you">
-      <div className={`seat-s seat-s--bottom seat-s--you ${you.ready ? 'seat-s--ready' : ''} ${seated && !you.ready ? 'seat-s--waiting' : ''}`}>
+      <div className={`seat-s seat-s--bottom seat-s--you ${you.ready ? 'seat-s--ready' : ''} ${waited && seated && !you.ready ? 'seat-s--waiting' : ''}`}>
         <form
           className="seat-s__form"
           onSubmit={(e) => {
@@ -419,40 +489,6 @@ function YourSeat({
           />
         </form>
         {state !== null && <span className="seat-s__mark">{counting !== null && you.ready ? `sitting in ${counting}` : state}</span>}
-      </div>
-      <div className="seating__acts">
-        {seated ? (
-          you.ready ? (
-            <button type="button" className="btn btn--quiet seating__ready" aria-pressed="true" onClick={() => void room.move({ type: 'ready', ready: false })}>
-              Wait, not yet
-            </button>
-          ) : (
-            <button type="button" className="btn btn--primary btn--play seating__ready" aria-pressed="false" onClick={() => (onReady ? onReady() : void room.move({ type: 'ready', ready: true }))}>
-              Ready
-            </button>
-          )
-        ) : you.role === 'lapsed' ? (
-          <button type="button" className="btn btn--primary btn--play seating__ready" onClick={() => void room.move({ type: 'rejoin' })}>
-            I’m back
-          </button>
-        ) : you.role === 'ghost' ? (
-          <>
-            {/* Nobody is playing: a watcher's Ready deals the AIs a game to watch (the owner, 2026-10-26). */}
-            {aisOnly &&
-              (you.ready ? (
-                <button type="button" className="btn btn--quiet seating__ready" aria-pressed="true" onClick={() => void room.move({ type: 'ready', ready: false })}>
-                  Wait, not yet
-                </button>
-              ) : (
-                <button type="button" className="btn btn--primary btn--play seating__ready" aria-pressed="false" onClick={() => void room.move({ type: 'ready', ready: true })}>
-                  Ready
-                </button>
-              ))}
-            <button type="button" className="btn btn--quiet seating__sit" onClick={() => void room.move({ type: 'ghost', ghost: false })}>
-              Sit down
-            </button>
-          </>
-        ) : null}
       </div>
     </div>
   );
@@ -483,24 +519,27 @@ export function Watching({ code, room, game }: { code: string | null; room: Room
   // progress rather than an empty felt.
   const n = game.seats.length;
   const moves = room.logGame === game.number ? room.log.length : 0;
+  const seatAt = (seat: number) => {
+    const id = game.seats[seat] ?? null;
+    const person = id === null ? null : (view.people.find((p) => p.id === id) ?? null);
+    const away = person?.role === 'lapsed';
+    return (
+      <div key={seat} className={`seat-s seat-s--${PLACES[n]![seat]!} ${person ? '' : 'seat-s--ai'} ${id !== null && id === youId ? 'seat-s--you' : ''}`}>
+        <span className="seat-s__name">{id !== null && id === youId ? 'You' : person ? person.name || 'Guest' : aiName(game, seat)}</span>
+        <span className="seat-s__mark">{away ? 'away · AI playing' : seat === game.dealer ? 'dealt first' : person ? 'playing' : DIFFICULTY_LABEL[game.levels?.[seat] ?? DEFAULT_LEVEL]}</span>
+      </div>
+    );
+  };
   return (
     <RoomFelt title={label} table={tableParts(`${label} is being played`, code, invite)} strip={strip}>
       <div className="seating">
         <div className={`seating__table seating__table--${n}`}>
-          {game.seats.map((id, seat) => {
-            const person = id === null ? null : (view.people.find((p) => p.id === id) ?? null);
-            const away = person?.role === 'lapsed';
-            return (
-              <div key={seat} className={`seat-s seat-s--${PLACES[n]![seat]!} ${person ? '' : 'seat-s--ai'} ${id === youId ? 'seat-s--you' : ''}`}>
-                <span className="seat-s__name">{id === youId ? 'You' : person ? person.name || 'Guest' : aiName(game, seat)}</span>
-                <span className="seat-s__mark">{away ? 'away · AI playing' : seat === game.dealer ? 'dealt first' : person ? 'playing' : DIFFICULTY_LABEL[game.levels?.[seat] ?? DEFAULT_LEVEL]}</span>
-              </div>
-            );
-          })}
+          <div className="seating__others">{game.seats.map((_, seat) => seat).slice(1).map(seatAt)}</div>
           <div className="seating__middle watching__middle">
             <span className="watching__game">{label}</span>
             <span className="watching__progress">{moves === 0 ? 'just starting' : `${moves} ${moves === 1 ? 'move' : 'moves'} in`}</span>
           </div>
+          <div className="seating__you">{seatAt(0)}</div>
         </div>
         <p className="seating__note">{lapsed ? `You were away, so the AI took your seat at ${label}.` : 'You’re watching.'}</p>
         {lapsed && (

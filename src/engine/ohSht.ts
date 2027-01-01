@@ -29,14 +29,28 @@ export const SEAT_COUNT = 5;
 /** The rules a table may choose (docs/decisions/0008, 0010). */
 export interface OhShtRules {
   readonly seats: number;
+  /** Standard: a made bid scores 10 plus the bid, a missed one nothing. Alternate, which is Matt Glassman's and goes by his name in the log: every trick scores a point, made or missed, and a made bid its bonus (`handPoints`). */
+  readonly scoring: 'standard' | 'glassman';
   /** The room seats this many, and the game's log hasn't said so yet: nothing is dealt (spec.ts, `at`). */
   readonly unsaid?: true;
 }
-export const OH_SHT_RULES: OhShtRules = { seats: SEAT_COUNT };
+export const OH_SHT_RULES: OhShtRules = { seats: SEAT_COUNT, scoring: 'standard' };
 /** `seats` is the one key a rooms server reads too: it seats the table by it (rooms/protocol.ts, SEATS_RULE). */
 export const OH_SHT_HOUSE: HouseRules = {
   versions: [1],
-  rules: [{ key: 'seats', label: 'Seats', choices: [4, 5, 6].map((n) => ({ value: n, label: String(n) })), default: SEAT_COUNT }],
+  rules: [
+    { key: 'seats', label: 'Seats', choices: [4, 5, 6].map((n) => ({ value: n, label: String(n) })), default: SEAT_COUNT },
+    {
+      key: 'scoring',
+      label: 'Scoring',
+      choices: [
+        { value: 'standard', label: 'Standard' },
+        { value: 'glassman', label: 'Alternate' },
+      ],
+      default: 'standard',
+      note: 'Alternate is by Matt Glassman: every trick scores 1, and a made bid 10 more, or for a made zero, 5 plus the cards dealt.',
+    },
+  ],
 };
 
 /** Every seat at a table of `count`, in order. */
@@ -56,6 +70,8 @@ export const handSizes = (seats: number): readonly number[] => (seats > 5 ? UP_T
 
 /** A made bid scores this plus the bid; a missed one, nothing. **[house rule]** */
 export const MADE_BONUS = 10;
+/** By the Alternate scoring the bonus for a made zero is this plus the cards dealt each (docs/rules-oh-sht.md). */
+export const ZERO_BONUS = 5;
 
 export type Action =
   /** A bid: the number of tricks, from 0 to the hand's size. */
@@ -78,7 +94,7 @@ export interface SeatResult {
   bid: number;
   tricks: number;
   made: boolean;
-  /** What this seat scored this hand: 10 plus its bid if made, else 0. */
+  /** What this seat scored this hand (`handPoints`). */
   points: number;
 }
 
@@ -216,15 +232,21 @@ export function legalCards(state: OhShtState, seat: Seat): Card[] {
   return legalFrom(state.hands[seat], state.trick[0] ? suitOf(state.trick[0].card) : null);
 }
 
-/** What a seat scores for a hand: 10 plus the bid if it took exactly that many tricks, else nothing. */
-export const handPoints = (bid: number, tricks: number): number => (bid === tricks ? MADE_BONUS + bid : 0);
+/** Whether a trick is worth a point to a seat whose bid is already missed: by the Alternate scoring it is, so that seat still wants them all. */
+export const tricksAlwaysPay = (rules: OhShtRules): boolean => rules.scoring === 'glassman';
+
+/** What a seat scores for a hand of `size` cards: the bonus for a made bid, and a point a trick, which Standard pays only with it. */
+export function handPoints(bid: number, tricks: number, size: number, rules: OhShtRules): number {
+  const bonus = bid !== tricks ? 0 : bid === 0 && rules.scoring === 'glassman' ? ZERO_BONUS + size : MADE_BONUS;
+  return bonus > 0 || tricksAlwaysPay(rules) ? bonus + tricks : 0;
+}
 
 function scoreHand(state: OhShtState): OhShtState {
   const all = seatsAt(state.rules.seats);
   const seats = perSeat(all.map((s): SeatResult => {
     const bid = state.bids[s] ?? 0;
     const tricks = state.tricksWon[s];
-    return { bid, tricks, made: bid === tricks, points: handPoints(bid, tricks) };
+    return { bid, tricks, made: bid === tricks, points: handPoints(bid, tricks, state.size, state.rules) };
   }));
   const score = perSeat(all.map((s) => state.score[s] + seats[s].points));
   const results = [...state.results, { handIndex: state.handIndex, dealer: state.dealer, size: state.size, trumpCard: state.trumpCard, seats }];

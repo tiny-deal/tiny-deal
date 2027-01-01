@@ -10,14 +10,21 @@
  */
 import type { RoomStore, StoredAction, StoredRoom } from './rooms';
 
-export function memoryStore(): RoomStore & { rooms: Map<string, StoredRoom>; resetLog(id: string, game: number): void } {
-  const rooms = new Map<string, StoredRoom>();
+/** Everything in the store, as text can hold it: what a store that outlives its page is made from (src/ui/friend/server.ts). */
+export interface Kept {
+  rooms: [string, StoredRoom][];
+  logs: [string, [number, StoredAction][]][];
+}
+
+export function memoryStore(kept: Kept = { rooms: [], logs: [] }): RoomStore & { rooms: Map<string, StoredRoom>; resetLog(id: string, game: number): void; keep(): Kept } {
+  const rooms = new Map<string, StoredRoom>(kept.rooms);
   /** One log per game, keyed `room#game`. */
-  const logs = new Map<string, Map<number, StoredAction>>();
+  const logs = new Map<string, Map<number, StoredAction>>(kept.logs.map(([k, log]) => [k, new Map(log)]));
   const key = (id: string, game: number) => `${id}#${game}`;
 
   return {
     rooms,
+    keep: () => ({ rooms: [...rooms], logs: [...logs].map(([k, log]) => [k, [...log]]) }),
 
     /**
      * A local room reuses game number 0 for every splice — a resumed save,

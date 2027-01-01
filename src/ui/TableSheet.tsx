@@ -7,7 +7,8 @@
  * chosen).
  */
 import { useEffect, useState } from 'react';
-import { useCopy } from './Felt';
+import { InvitePanel } from './InvitePanel';
+import type { InviteActions } from './rooms';
 
 export interface TableParts {
   /** What is being played: the sheet's title says the game; this is for a screen reader's label. */
@@ -16,11 +17,8 @@ export interface TableParts {
   rules?: readonly string[];
   /** The room's code; null for a table only you are at. */
   code: string | null;
-  /** Resolves to the invite link — for a local table, only once tapping it
-   *  has promoted it to a real one (docs/plans/02-unify.md). */
-  invite(): Promise<string>;
-  /** Set once `invite()` has resolved to a *new* room: this tab follows it. */
-  afterInvite?(url: string): void;
+  /** How to get the invite link: for a local table, by opening a real one first, which this tab then follows. */
+  invite: InviteActions;
   /** During a game: how many of those playing want to stop, of how many, and whether you do. */
   stop: { votes: number; of: number; mine: boolean; onToggle(): void } | null;
   /** Home: the five games (the owner, 2026-10-26: its name wherever we offer the way back). */
@@ -36,7 +34,6 @@ export interface TableParts {
 }
 
 export function TableSheet({ table }: { table: TableParts }) {
-  const [copied, copy] = useCopy();
   const [asking, setAsking] = useState(false);
   // Ending alone takes a second tap, right here (the owner, 2026-10-26: no separate box). Unanswered, it settles back.
   const [arming, setArming] = useState(false);
@@ -45,18 +42,6 @@ export function TableSheet({ table }: { table: TableParts }) {
     const t = window.setTimeout(() => setArming(false), 4000);
     return () => window.clearTimeout(t);
   }, [arming]);
-  const [inviting, setInviting] = useState<'idle' | 'busy' | 'failed'>('idle');
-  const invite = async () => {
-    setInviting('busy');
-    try {
-      const url = await table.invite();
-      await copy(url);
-      table.afterInvite?.(url);
-      setInviting('idle');
-    } catch {
-      setInviting('failed');
-    }
-  };
   const stop = table.stop;
   // Who is here first, then the invite, then where to go, and ending the game last (Astra, round 6: a place, not a form).
   return (
@@ -82,10 +67,7 @@ export function TableSheet({ table }: { table: TableParts }) {
 
       <div className="setting tablesheet__invite">
         <span className="setting__label">Invite</span>
-        <button type="button" className="btn btn--quiet" onClick={() => void invite()} disabled={inviting === 'busy'}>
-          {copied ?? (inviting === 'failed' ? 'Could not open a room. Try again?' : inviting === 'busy' ? 'Opening a room…' : 'Copy invite link')}
-        </button>
-        <p className="hint">Anyone with the link can join this table.</p>
+        <InvitePanel real={table.code !== null} invite={table.invite} noQr={table.code === null} />
         {table.watching && table.watching.length > 0 && <p className="hint">Watching: {table.watching.join(', ')}</p>}
         {table.away && table.away.length > 0 && <p className="hint">Away: {table.away.join(', ')}</p>}
       </div>
@@ -98,7 +80,7 @@ export function TableSheet({ table }: { table: TableParts }) {
           </button>
         ) : (
           <span className="settings__confirm" role="group" aria-label="Leave this table?">
-            <span className="settings__ask">Leave this table? The AI takes your seat.</span>
+            <span className="settings__ask">Leave this table? The AI takes your seat, and its link, above, is the way back.</span>
             <button type="button" className="btn btn--pass" onClick={table.goHome}>
               Leave
             </button>

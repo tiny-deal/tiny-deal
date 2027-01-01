@@ -8,7 +8,7 @@ import type { TeachLevel } from './teach/cue';
 import { appLevel, type Level } from '../ai/types';
 import { DEFAULT_LOOK, readLook, type Look } from './look';
 import type { HandSort } from './handSort';
-import { DEMO } from './demo/mode';
+import { DEMO, TOUR } from './demo/mode';
 import { APP_CHANNEL } from '../version';
 
 /**
@@ -24,6 +24,8 @@ export interface SavedSessionOf<Tally> {
   /** Each seat's AI level, null for a person's seat (plan 12b). Older saves have none: Medium throughout. */
   levels?: (Level | null)[];
   tally: Tally;
+  /** Drawn, and its cards not yet given out: nothing anybody would miss. */
+  undealt?: true;
 }
 
 /** Where games are kept: a demo's in the tab, so the ones it plays never replace yours (demo/mode.ts). */
@@ -49,7 +51,7 @@ export function sessionStore<Tally>(key: string, seats: number, emptyTally: () =
           Array.isArray(d.levels) && (d.levels.length === seats || (most > seats && d.levels.length > 1 && d.levels.length <= most)) && d.levels.every((l) => l === null || appLevel(l) !== null)
             ? d.levels.map((l) => (l === null ? null : appLevel(l)!))
             : undefined;
-        return { seed: d.seed, dealer: d.dealer, actions: d.actions, difficulty, ...(levels ? { levels } : {}), tally };
+        return { seed: d.seed, dealer: d.dealer, actions: d.actions, difficulty, ...(levels ? { levels } : {}), tally, ...(d.undealt === true ? { undealt: true as const } : {}) };
       } catch {
         return null;
       }
@@ -126,7 +128,28 @@ export interface Prefs {
 const PREFS_KEY = 'whimsy-whist:prefs:v1';
 const DEFAULT_PREFS: Prefs = { confirmPlays: 'auto', speed: 'normal', look: DEFAULT_LOOK, sort: 'trump', labOpponents: false, teach: 'off' };
 
+/** A walk's hurry (demo/tour.ts), over whatever speed is yours, and never saved as it. */
+const HURRY_KEY = 'whimsy-whist:demo-hurry';
+export function setHurry(on: boolean): void {
+  try {
+    if (on) sessionStorage.setItem(HURRY_KEY, '1');
+    else sessionStorage.removeItem(HURRY_KEY);
+  } catch {
+    // No storage: it takes as long as it takes.
+  }
+}
+const hurried = (): boolean => TOUR && sessionStorage.getItem(HURRY_KEY) !== null;
+
 export function loadPrefs(): Prefs {
+  try {
+    const prefs = readPrefs();
+    return hurried() ? { ...prefs, speed: 'fast', confirmPlays: 'never' } : prefs;
+  } catch {
+    return DEFAULT_PREFS;
+  }
+}
+
+function readPrefs(): Prefs {
   try {
     const raw = localStorage.getItem(PREFS_KEY);
     if (!raw) return DEFAULT_PREFS;
@@ -145,7 +168,7 @@ export function loadPrefs(): Prefs {
 
 export function savePrefs(p: Prefs): void {
   try {
-    localStorage.setItem(PREFS_KEY, JSON.stringify(p));
+    localStorage.setItem(PREFS_KEY, JSON.stringify(hurried() ? { ...p, speed: readPrefs().speed, confirmPlays: readPrefs().confirmPlays } : p));
   } catch {
     // ignore
   }

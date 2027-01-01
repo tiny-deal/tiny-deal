@@ -43,8 +43,7 @@ export function useTableParts(game: GameKey, net: RoomSeatContext, lab: boolean)
             onToggle: () => void net.room.move({ type: 'stop', stop: !mine?.stop }),
           }
         : null,
-      invite: invite.getUrl,
-      afterInvite: invite.afterShare,
+      invite,
       goHome: () => location.assign(homeHref()),
       // A watcher leaves nobody's seat to an AI.
       leaves: !net.local && !net.watching,

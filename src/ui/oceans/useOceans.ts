@@ -15,7 +15,7 @@
  */
 import { withTuned } from '../tuned';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { easyOceans } from '../../ai/oceans/agent';
+import { standIn as standInOceans } from '../../ai/oceans/heuristic';
 import type { Card } from '../../engine/cards';
 import { bothOwe, mayConcede, oceansView, other, type Action, type HandResult, type OceansState, type Seat } from '../../engine/oceans';
 import { decidingCards, type Wild } from '../../engine/poker';
@@ -258,7 +258,7 @@ export function useOceans(timing: Timing, net: RoomSeatContext): OceansControlle
     return ask({
       request: (id) => ({ id, view, difficulty: tuned.level, knobs: tuned.knobs, seed: pseudoSeed(game.seed, game.actions.length, game.handIndex) }),
       delay: timing.aiBid,
-      fallback: (id) => easyOceans.act(view, mulberry32(id)),
+      fallback: (id) => standInOceans.act(view, mulberry32(id)),
       onStart: () => setThinking(true),
       onSettle: (action, fellBack) => {
         setThinking(false);

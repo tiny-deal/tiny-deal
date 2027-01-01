@@ -84,8 +84,8 @@ export function Strip({
       </span>
     </>
   );
-  // Seating has no log to open: the same strip, not a button.
-  if (!onOpen) return <div className={`strip strip--still ${tone ? `strip--${tone}` : ''}`}>{lines}</div>;
+  // Between games there is no log to open: the same strip, not a button.
+  if (!onOpen) return <div className={`strip ${columns ? 'strip--paused' : 'strip--still'} ${tone ? `strip--${tone}` : ''}`}>{lines}</div>;
   return (
     <button type="button" className={`strip ${tone ? `strip--${tone}` : ''}`} onClick={onOpen} title="Open the game log" data-hand={hand}>
       <span className="strip__grab" aria-hidden="true" />

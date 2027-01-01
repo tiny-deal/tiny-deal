@@ -20,7 +20,7 @@
 import { spawn } from 'node:child_process';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { BASE, VIEWS, shot, until, wait, tapCard } from '../lib.mjs';
+import { BASE, VIEWS, shot, until, wait, tapCard, openTable } from '../lib.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
 // Its own port, offset from the preview's so parallel suites never share one.
@@ -136,9 +136,7 @@ export default {
       for (let attempt = 1; ; attempt++) {
         a = await browserAt(browser, 'laptop', '/hearts');
         await a.waitForSelector('.seating__ready');
-        await a.locator('.invitecard__card').click();
-        await a.waitForURL(/\?table/, { timeout: 15000 });
-        await a.waitForSelector('.seating__table');
+        await openTable(a);
         // Streamer-safe (roomCode.ts): the code leaves the address bar at once, and this tab keeps it.
         code = await a.evaluate(() => sessionStorage.getItem('whimsy-whist:room'));
         check('the host lands at the seating of a new room', /^[0-9A-Z]{6}$/.test(code ?? ''), a.url());
@@ -157,7 +155,7 @@ export default {
         await b.locator('#seat-name').blur();
         check('the host sees the guest arrive by name', await until(a, async () => (await a.locator('.seat-s__name').allInnerTexts()).includes('Guest'), { tries: 60 }));
         // A table is for one game (the owner, 2026-10-25): its card alone, no ballot.
-        check('the table shows its own game in the door, and no other to vote for', (await a.locator('.seating .games__tile').count()) === 0 && (await a.locator('.door__game').innerText()) === 'Hearts');
+        check('the table says its own game, and no other to vote for', (await a.locator('.seating .games__tile').count()) === 0 && (await a.locator('.seating__title').innerText()) === 'Hearts');
         // An invite says so (F2 A): whose table, which game, how many here, until Ready.
         const invited = await b.locator('.seating__invited').innerText();
         check('the guest is told whose table it is, the game and how many are here', /^You’re at Host’s table · Hearts · 2 here$/.test(invited), invited);
@@ -167,7 +165,7 @@ export default {
 
         // --- Anyone may shuffle; the host has no special button.
         check('there is no Start button: the host is just a player', (await a.getByRole('button', { name: 'Start' }).count()) === 0);
-        await b.locator('.seating__shuffle').click();
+        await b.locator('.seating__row--shuffle').click();
         await a.locator('.seating__ready').click();
         check('the table says who it is waiting on', await until(a, async () => /Waiting on Guest/.test(await a.locator('.strip__status').innerText()), { tries: 40 }), await a.locator('.strip__status').innerText());
         await shot(a, 'room-seating-host');
@@ -312,10 +310,10 @@ export default {
       await b.locator('.gameover__onward').click();
       check('game over: most voting moves the table on to seating', await until(a, async () => (await a.locator('.seating__table').count()) === 1, { tries: 60 }));
 
-      // --- In a room, the table's door is the way around (the getting-around board): Home, asked once.
-      await b.locator('.feltbar__title').click();
+      // --- In a room, the wordmark leads Home by way of the table's sheet, asked once.
+      await b.locator('.feltbar__home').click();
       const offered = await b.evaluate(() => [...document.querySelectorAll('.sheet .btn')].map((e) => e.innerText));
-      check('the band shows the wordmark and the game', /tiny.*deal/.test(await b.locator('.feltbar__home .door__mark').innerText()) && (await b.locator('.feltbar__title .door__game').innerText()) === 'Hearts');
+      check('the band shows the wordmark and the game', /tiny.*deal/.test(await b.locator('.feltbar__home .door__mark').innerText()) && (await b.locator('.seating__title').innerText()) === 'Hearts');
       check('its sheet offers Home, and no separate Leave', offered.includes('Home') && !offered.includes('Leave the table'), offered);
       check('and neither a new game nor another room', !offered.some((t) => /New game|Play with friends/.test(t)), offered);
       await b.getByRole('button', { name: 'Home', exact: true }).click();

@@ -18,6 +18,10 @@ export type Step =
   | { do: 'level' }
   | { do: 'shuffle' }
   | { do: 'ghost' | 'sit' }
+  /** Sit down in the hand going on, in an AI's seat. */
+  | { do: 'take' }
+  /** Go: their page is shut, and an AI has the seat in a few seconds rather than the half minute it takes. */
+  | { do: 'leave' }
   /** How long each decision takes from now on: anything from `min` to `max`. */
   | { do: 'think'; min: number; max: number }
   /** Decide nothing until `go`, which also makes the move being thought about now, and takes back a seat lost for being slow. */
@@ -33,7 +37,7 @@ export type Step =
   /** Start the script again from its first step. */
   | { do: 'repeat' };
 
-const PLAIN = ['ready', 'unready', 'level', 'shuffle', 'ghost', 'sit', 'hold', 'go', 'quiet', 'back', 'youquiet', 'youback', 'stop', 'unstop', 'onward', 'repeat'] as const;
+const PLAIN = ['ready', 'unready', 'level', 'shuffle', 'ghost', 'sit', 'take', 'leave', 'hold', 'go', 'quiet', 'back', 'youquiet', 'youback', 'stop', 'unstop', 'onward', 'repeat'] as const;
 
 /** The scripts with a name: each a button on the panel, and `?friend=<name>`. */
 export const SCRIPTS = {

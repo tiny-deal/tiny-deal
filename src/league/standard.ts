@@ -49,7 +49,7 @@ function leagueGame(ai: AnyGameAi, rules?: RuleSettings): LeagueGame<any, any, a
   };
 }
 
-const agent = (id: string, about: string, p: AnyPlayer, fingerprintPairs?: number): LeagueAgent<any, any, any> => ({ id, about, frozen: true, privileged: false, fingerprintPairs, act: ({ view, rng }) => p.act(view, rng) });
+export const agent = (id: string, about: string, p: AnyPlayer, fingerprintPairs?: number): LeagueAgent<any, any, any> => ({ id, about, frozen: true, privileged: false, fingerprintPairs, act: ({ view, rng }) => p.act(view, rng) });
 
 /** `rules`: play it as a table deals it now, by its newest rules and these choices. Left out, by version 1's, which is what the older ladders are frozen on. */
 export function standardLeague(ai: AnyGameAi, rules?: RuleSettings): League {

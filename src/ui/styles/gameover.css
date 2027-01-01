@@ -137,6 +137,17 @@
   color: #77726a;
 }
 
+/* Alone (Rematch, and the way back): no clock, so the two buttons are the foot of the sheet. */
+.gameover__rematch {
+  align-self: stretch;
+  min-height: 48px;
+  font: var(--type-name);
+}
+.felt .gameover__next .btn.gameover__back {
+  min-height: 44px;
+  border-color: transparent;
+}
+
 /* A short room: Home beside Next game, and the rows closer, so the whole sheet shows without scrolling, six names
    and all under a headline of two lines (which take 29rem set wide). */
 @container gameover-room (max-height: 29.5rem) {
@@ -158,6 +169,10 @@
     gap: 6px 10px;
     margin-top: 6px;
     padding-top: 10px;
+  }
+  .gameover__next--alone {
+    display: flex;
+    gap: 2px;
   }
   .gameover__onward {
     grid-area: onward;

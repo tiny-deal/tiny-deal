@@ -17,7 +17,7 @@
 import { spawn } from 'node:child_process';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { BASE, VIEWS, shot, until, wait } from '../lib.mjs';
+import { BASE, VIEWS, shot, until, wait, openTable } from '../lib.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
 // Its own port, apart from the preview's and the other room probes'.
@@ -72,9 +72,7 @@ export default {
       check('the local rooms API starts', await apiUp());
       const a = await browserAt(browser, 'laptop', '/oceans-eleven');
       await a.waitForSelector('.seating__ready');
-      await a.locator('.invitecard__card').click();
-      await a.waitForURL(/\?table/, { timeout: 15000 });
-      await a.waitForSelector('.seating__table');
+      await openTable(a);
       const code = await a.evaluate(() => sessionStorage.getItem('whimsy-whist:room'));
       await a.locator('#seat-name').fill('Host');
       await a.locator('#seat-name').blur();

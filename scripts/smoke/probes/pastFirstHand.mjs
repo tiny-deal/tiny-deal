@@ -13,7 +13,7 @@
  * and Home, in reach; Next game, from both, brings back seating. PASTHAND=hearts,euchre runs only those games.
  */
 import { GAMES } from '../games.mjs';
-import { anyMove, BASE, progress, quickContext, roomsServer, shot, uncovered, until, wait } from '../lib.mjs';
+import { anyMove, BASE, progress, quickContext, roomsServer, shot, uncovered, until, wait, openTable } from '../lib.mjs';
 
 const PORT = Number(process.env.SMOKE_ROOMS_ALL_PORT ?? 8794);
 /** Stuck is a table where nothing has changed for this long, not one that is slow: a busy machine is only slow. */
@@ -53,7 +53,7 @@ async function watched(browser, check, game) {
   page.on('pageerror', (e) => errors.push(String(e)));
   await page.goto(`${BASE}/${game}`);
   await page.getByRole('button', { name: 'Watch instead', exact: true }).click();
-  await page.getByRole('button', { name: 'Ready', exact: true }).click();
+  await page.getByRole('button', { name: 'Watch the AIs play', exact: true }).click();
   await page.waitForSelector('.stage__watched .table', { timeout: 20_000 }).catch(() => {});
   const got = await untilPast([page], () => wait(page, 250));
   check(`${game}, watched: the AIs play past the first hand by themselves`, got, got || (await scene(page)));
@@ -71,9 +71,7 @@ async function inRoom(browser, check, api, game) {
     return page;
   };
   const a = await open('laptop', `/${game}`);
-  await a.locator('.invitecard__card').click();
-  await a.waitForURL(/\?table/, { timeout: 15_000 });
-  await a.waitForSelector('.seating__table');
+  await openTable(a);
   const code = await a.evaluate(() => sessionStorage.getItem('whimsy-whist:room'));
   const b = await open('phone', `/${game}?room=${code}`);
   const pages = [a, b];

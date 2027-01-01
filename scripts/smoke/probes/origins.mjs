@@ -159,7 +159,7 @@ export default {
       await page.goto(`${BASE}/${game}`);
       await page.waitForSelector('.seating__ready');
       await page.getByRole('button', { name: 'Watch instead', exact: true }).click();
-      await page.getByRole('button', { name: 'Ready', exact: true }).click();
+      await page.getByRole('button', { name: 'Watch the AIs play', exact: true }).click();
       await page.waitForTimeout(watch.ms);
       const A = await page.evaluate(() => window.__origins);
       await ctx.close();

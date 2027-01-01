@@ -1,20 +1,19 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /**
- * A Table you are alone at goes back to being your own (the owner, 2026-10-26, D1 A): at Ready, once a game has been
- * played there and no link has gone out since it ended, the page deals at your own table, in place, with the same AIs.
- * While a link is out, it stays a Table: someone may be on their way.
+ * A table is somewhere else (ADR 0023): you reach it by inviting, it is a copy of yours, and nothing comes back from it.
  *
  * It asserts:
- * - turning the invite card over opens a Table, its code shown;
- * - Ready alone at that Table, the link having gone out before this game, still deals at the Table;
- * - a game played and ended there, Ready takes the table home: no room code kept, no `?table` in the address, dealt;
- * - the AIs come home with you (the Table's cast, kept as yours);
- * - a Table whose link went out since its last game stays a Table at Ready.
+ * - a match you invite somebody to goes to the table and goes on there, and your own screen has no Resume for it;
+ * - anyone at the table can copy its link in the middle of a match, and what is copied is the link, with no code shown;
+ * - a table you are alone at, its game over, stays a table: Ready deals there;
+ * - an AI's level and a rule changed at the table stay the table's;
+ * - its link brings you back to your seat;
+ * - the link of a table that is gone says so, and its button goes to the game.
  */
 import { spawn } from 'node:child_process';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { BASE, shot, until } from '../lib.mjs';
+import { BASE, shot, tapCard, until, wait } from '../lib.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
 const PORT = Number(process.env.SMOKE_LONE_ROOMS_PORT ?? 8794);
@@ -55,12 +54,10 @@ async function opened(browser) {
   return page;
 }
 
-/** Ready, deal if it is yours to, then end the game alone through the door. */
-async function playAndEnd(page) {
-  await page.locator('.seating__ready').click();
-  await page.waitForSelector('.table', { timeout: 15000 });
-  const deal = page.getByRole('button', { name: 'Deal', exact: true });
-  if (await until(page, async () => (await deal.count()) > 0, { tries: 10 })) await deal.click();
+const roomOf = (page) => page.evaluate(() => sessionStorage.getItem('whimsy-whist:room'));
+
+/** End the game alone, through the door. */
+async function end(page) {
   await page.locator('.feltbar__title').click();
   await page.locator('.tablesheet__end').click();
   await page.locator('.tablesheet__end').click();
@@ -74,48 +71,77 @@ export default {
     try {
       check('the local rooms API starts', await apiUp());
       const page = await opened(browser);
-      await page.goto(BASE + '/hearts');
-      await page.waitForSelector('.seating__ready');
-      await page.locator('.invitecard__card').click();
-      await page.waitForURL(/\?table/, { timeout: 15000 });
-      await page.waitForSelector('.seating__table');
-      check('the invite opens a Table, its code shown', await until(page, async () => (await page.locator('.invitecard__qr').count()) === 1));
-      const code = await page.evaluate(() => sessionStorage.getItem('whimsy-whist:room'));
+      await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
 
-      check('a first game alone at the Table is played there, and ends', await playAndEnd(page));
-      check('still at the Table', (await page.evaluate(() => sessionStorage.getItem('whimsy-whist:room'))) === code && page.url().includes('?table'));
-      // One AI moved on to Hard at the Table (each game draws its AIs' names afresh, so their levels are what to see).
-      await page.locator('.seat-s--pick').first().click();
-      check('an AI set to Hard at the Table', await until(page, async () => (await api(`/rooms/${code}`)).room.cast.some((c) => c.level === 'hard')));
-      await page.waitForTimeout(1200);
-
-      // Nobody came, and no link went out since: Ready takes it home.
+      // --- A match begun alone, then invited from: it goes to the table.
+      await page.goto(BASE + '/german-whist');
       await page.locator('.seating__ready').click();
-      check('Ready deals at once', await until(page, async () => (await page.locator('.table').count()) === 1, { tries: 60 }));
-      check('at your own table: no room code kept', (await page.evaluate(() => sessionStorage.getItem('whimsy-whist:room'))) === null);
-      check('and none in the address', !page.url().includes('table') && !page.url().includes('room'), page.url());
-      const kept = await page.evaluate(() => localStorage.getItem('whimsy-whist:cast:v1') ?? '');
-      check('the same AIs came home with you: the Hard one still Hard', kept.includes('"hard"'), kept);
+      await until(page, async () => {
+        // Drawn as the first Dealer, you deal.
+        const deal = page.getByRole('button', { name: 'Deal', exact: true });
+        if (await deal.count()) await deal.click().catch(() => {});
+        return (await page.locator('.hand .card--playable').count()) > 0;
+      }, { tries: 80 });
+      await tapCard(page.locator('.hand .card--playable').first());
+      await wait(page, 3000);
+      const hand = () => page.evaluate(() => [...document.querySelectorAll('.hand [data-card]')].map((e) => e.dataset.card).sort().join());
+      const mine = await hand();
+      await page.locator('.feltbar__title').click();
+      await page.locator('.sheet .invite__copy').click();
+      check('copied, it says so and shows no code', (await until(page, async () => /copied/i.test(await page.locator('.sheet .invite__copy').innerText()))) && (await page.locator('.invite__qr').count()) === 0);
+      await page.waitForURL(/\?table/, { timeout: 15000 });
+      await page.waitForSelector('.table');
+      const code = await roomOf(page);
+      check('there is a table now', /^[0-9A-Z]{6}$/.test(code ?? ''), code);
+      check('with the same match on it', await until(page, async () => (await hand()) === mine, { tries: 60 }), [mine, await hand()]);
+
+      // --- Again, mid-match, by anyone there.
+      await page.evaluate(() => navigator.clipboard.writeText(''));
+      await page.locator('.feltbar__title').click();
+      await page.locator('.sheet .invite__copy').click();
+      const copied = async () => page.evaluate(() => navigator.clipboard.readText());
+      check('the link can be copied in the middle of a match', await until(page, async () => (await copied()).includes(`room=${code}`)), await copied());
+      await page.keyboard.press('Escape');
+
+      // --- Your own screen knows nothing of it.
+      await page.goto(BASE + '/german-whist');
+      await page.waitForSelector('.seating__ready');
+      check('a match that went to a table is not yours to resume', /^Play now$/i.test((await page.locator('.seating__ready').innerText()).trim()), await page.locator('.seating__ready').innerText());
       await shot(page, 'lone-home');
 
-      // A Table whose link went out after its last game stays a Table.
-      const page2 = await opened(browser);
-      await page2.goto(BASE + '/hearts');
-      await page2.waitForSelector('.seating__ready');
-      await page2.locator('.invitecard__card').click();
-      await page2.waitForURL(/\?table/, { timeout: 15000 });
-      await page2.waitForSelector('.seating__table');
-      check('a second Table: its game ends', await playAndEnd(page2));
-      await page2.locator('.invite__copy').click();
-      const done = page2.locator('.copylink__done');
-      if (await until(page2, async () => (await done.count()) > 0, { tries: 5 })) await done.click();
-      await page2.locator('.seating__ready').click();
-      check('a link out since: Ready deals at the Table', await until(page2, async () => (await page2.locator('.table').count()) === 1, { tries: 60 }));
-      check('which it still is', (await page2.evaluate(() => sessionStorage.getItem('whimsy-whist:room'))) !== null && page2.url().includes('?table'), [page2.url(), await page2.evaluate(() => sessionStorage.getItem('whimsy-whist:room'))]);
+      // --- Its link does.
+      await page.goto(`${BASE}/german-whist?room=${code}`);
+      await page.waitForSelector('.table', { timeout: 15000 });
+      check('the link brings you back to your seat', await until(page, async () => (await hand()) === mine, { tries: 40 }), [mine, await hand()]);
 
-      check('no page errors', page.errors.length === 0 && page2.errors.length === 0, [...page.errors, ...page2.errors]);
+      // --- Over, and nobody came: it is still a table.
+      check('ended, it is at the table again', await end(page));
+      await page.locator('.seat-s--pick').first().click();
+      check('an AI set to Hard at the table', await until(page, async () => (await api(`/rooms/${code}`)).room.cast.some((c) => c.level === 'hard')));
+      await page.locator('.seating__row--rules').click();
+      const other = page.locator('.rules__rule:not([data-rule="pace"]) .rules__choice[aria-checked="false"]').first();
+      const ruled = (await other.count()) > 0;
+      if (ruled) await other.click();
+      await wait(page, 600);
+      await page.keyboard.press('Escape');
+      await wait(page, 1200);
+      await page.locator('.seating__ready').click();
+      check('Ready deals', await until(page, async () => (await page.locator('.table').count()) === 1, { tries: 60 }));
+      check('at the table', (await roomOf(page)) === code && (await api(`/rooms/${code}`)).room.games.length === 2);
+      const kept = await page.evaluate(() => [localStorage.getItem('whimsy-whist:cast:v1') ?? '', localStorage.getItem('whimsy-whist:my-rules:v1') ?? '']);
+      check('an AI’s level set there stays there', !kept[0].includes('"hard"'), kept[0]);
+      check('and so does a rule', !/german-whist":\{"/.test(kept[1]), kept[1]);
+
+      // --- A table that is gone.
+      await page.goto(`${BASE}/hearts?room=ZZZZZZ`);
+      check('an old link says the table has packed up', await until(page, async () => /packed up/.test(await page.locator('.seating--note').innerText({ timeout: 300 }).catch(() => '')), { tries: 60 }));
+      await shot(page, 'lone-packed-up');
+      await page.locator('.seating--note .btn--play').click();
+      await page.waitForSelector('.seating__ready');
+      check('and goes to the game', /\/hearts$/.test(page.url()), page.url());
+
+      check('no page errors', page.errors.length === 0, page.errors);
       await page.context().close();
-      await page2.context().close();
     } finally {
       try {
         process.kill(-server.pid, 'SIGTERM');

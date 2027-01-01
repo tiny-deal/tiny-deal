@@ -132,6 +132,24 @@ without the demo: `knockout-whist?demo&friend=off&from=29&rules=dog:card` starts
 With `seed=<n>` it is that seed's game instead, played up to the step by Easy in every seat: `knockout-whist?demo&friend=off&rules=dog:card&seed=1071&from=25`
 starts at the last trick of a hand you take nothing in, and your one card is played, and wins, in the next hand's first trick.
 
+**`?demo=tour` is the multiplayer interaction demo loop** (`tour.ts`): instead of playing games through, it walks each game's
+ways in and out, in six parts.
+
+| `&part=` | |
+|---|---|
+| 1 | Play, go Home, resume |
+| 2 | Invite Sam to a hand: Sam sits, leaves, comes back by the link, leaves for good; nothing of it left to resume |
+| 3 | A table from the start: the link, the QR code, Table Rules both ways, a short match played out, a second one |
+| 4 | You leave and Sam stays; the link brings you back |
+| 5 | You are the guest: a link to a table, one to a hand being played, and one to a table that has packed up |
+| 6 | House rules kept and not overwritten by a table's, a refresh, Play now over a paused match, Rematch |
+
+Each part starts from Home with nothing left over, so it can be watched by itself. Three buttons beside the tab are a music
+player's: back to the start of this part (again at once, the one before), pause, and on to the next; the panel lists them.
+Every part is a list of steps, each a thing to reach ("until this is so") rather than taps to make, since most end on
+another page. It opens tables as `?friend=invited` does, and puts nothing on your clipboard. A new way in or out of a game
+is a step here. The `walk` probe runs it.
+
 Its games are kept in the tab (`storage.ts`), so yours are where you left them, and none are recorded. A table it can't
 move on for two minutes is left for the next game, and the console says so. A new game needs nothing if its moves are a
 button or a card; for anything more, add its action to `taps.ts` (the `demo` probe fails while it has to guess).
@@ -244,14 +262,14 @@ everything else is shared.
   `analysisPanels.tsx` holds its UI.
 - `Felt.tsx`, `Strip.tsx`, `Sheet.tsx`, `Settings.tsx`, `CardView.tsx` —
   the shell's furniture: the felt runs to the top of the screen with a thin
-  band for the game's name and settings (docs/flows.md). `Between.tsx` is the
-  solo table between games; `Seating.tsx` a room's. `useFitCards.ts` sizes the cards (below).
+  band for the game's name and settings (docs/flows.md). `Seating.tsx` is
+  a game's one screen, alone or at a table (ADR 0023), with `RulesSheet.tsx` and `InvitePanel.tsx` behind its buttons. `useFitCards.ts` sizes the cards (below).
 - `styles/`: split by what each file styles. `base` (tokens and plain
   controls), `shell` (the felt, its band, the strip), `surfaces` (the felts and
   tables you can play on), `cards`, `motion`; `table` (what every table shares)
   and `kit` (the places and pieces it is built from), with one file per game
   beside them; `felt` (what lies on it), `gameover`, `settings` (the sheets),
-  `seating`, `splash` and `gameHome`; `notes` (writing on wood and vinyl) and
+  `seating` and `splash`; `notes` (writing on wood and vinyl) and
   `log`; then `analysis` and `lab`. `index.css` imports them in cascade order,
   so a later file may override an earlier one. A look is changed in the rule
   that draws it, never in a layer over the top. `styles.test.ts` fails on a
@@ -468,7 +486,8 @@ A game's options, and the version of its rules, travel in its own log
 `src/engine/houseRules.ts`). To add one:
 
 1. **Declare it** beside the engine: a key, a label, its choices and the
-   default (`HEARTS_HOUSE`, `OCEANS_HOUSE`). The default is what every log so
+   default (`HEARTS_HOUSE`, `OCEANS_HOUSE`), and a `note` for the menu if the
+   choices need explaining or someone is owed credit. The default is what every log so
    far already means, so it never changes. A new usual for new games is a new
    version and the rule's `since` (Spades, to 300). A choice no longer offered
    moves to `retired`, so a game already going by it plays on.
@@ -490,10 +509,12 @@ at a size with `oh-sht?stage=clutter&seats=6`. A game's own size is
 record, every chair, the server's replay, and the AI at every level. It can't
 see a table or a line of text that still says the old rule: search for those.
 Check too whether the AI's networks learnt the game without it (Ocean's
-Eleven's Hard plays out by the rule of thumb when nothing is wild).
+Eleven has a second pair, for when nothing is wild).
 
-A declared rule is on the table at seating (`TableRules.tsx`), for anyone
-playing to change ([ADR 0010](decisions/0010-the-table-chooses-its-rules.md)).
+A declared rule is in the game's rules menu (`RulesSheet.tsx`): alone, as your
+house rules for that game (`myRules.ts`); at a table, for anyone playing to
+change ([ADR 0010](decisions/0010-the-table-chooses-its-rules.md)).
+A table opens with a copy of its opener's.
 The room keeps the choices and each game it draws carries them.
 
 **Open one by address**, on any build but the released site: `/hearts?rules=jack:off`,

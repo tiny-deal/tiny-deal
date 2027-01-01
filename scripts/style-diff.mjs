@@ -39,7 +39,7 @@ function pages() {
   const games = [...Object.keys(REPLAYS), 'schnapsen'];
   const out = [{ name: 'home', path: '/' }, { name: 'schnapsen-deal', path: '/schnapsen?seed=11', then: [['log', tap('.strip')]] }];
   for (const game of Object.keys(REPLAYS)) for (const p of POINTS) out.push({ name: `${game}-${Math.round(p * 100)}`, path: at(game, p), then: p === 0.4 ? [['log', tap('.strip')]] : [] });
-  for (const game of games) out.push({ name: `${game}-home`, path: `/#${game}`, skip: '.splash__layer' }, { name: `${game}-seating`, path: `/${game}` });
+  for (const game of games) out.push({ name: `${game}-seating`, path: `/${game}` });
   for (const surface of SURFACES) {
     const look = { surface, ...(surface === 'walnut' ? { face: 'classic', colours: 'four', back: 'framed', ink: 'red' } : {}) };
     const on = (name, path, then = [], more = {}) => out.push({ name: `${surface}-${name}`, path, then, look, ...more });
@@ -49,7 +49,6 @@ function pages() {
     on('gameover', at('hearts', 1));
     on('seating', '/euchre');
     on('home', '/');
-    on('game-home', '/#hearts', [], { skip: '.splash__layer' });
   }
   return out;
 }

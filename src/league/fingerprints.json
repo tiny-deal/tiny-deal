@@ -142,7 +142,10 @@
     "random@1": "894fe52f",
     "easy@1": "c90b555d",
     "medium@1": "1a152b8b",
-    "hard@1": "b9d62250"
+    "hard@1": "b9d62250",
+    "easy@2": "1cd9bf59",
+    "medium@2": "a68d2e3c",
+    "hard@2": "92fab291"
   },
   "spades": {
     "random@1": "fb05f185",

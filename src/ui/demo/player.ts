@@ -18,6 +18,7 @@ import { waitingFor, type AnyState } from '../owed';
 import { xray } from '../xray/mode';
 import { demo, nextGame, setDemo } from './mode';
 import { demoTable } from './table';
+import { PARTS, STARTED, Tour } from './tour';
 import { anyTap, button, tapFor, type AnyAction } from './taps';
 
 const LOOK_MS = 150;
@@ -73,6 +74,9 @@ class Player {
   private readLog = false;
   private counted = false;
   private leaving = false;
+  /** Thinking less, to get to the end. */
+  hurry = false;
+  private readonly tour = new Tour(this);
   /** When each screen that is read first was first seen. */
   private readonly since = new Map<string, number>();
   private idle = { mark: '', ms: 0, at: Date.now() };
@@ -97,33 +101,54 @@ class Player {
     this.home();
   }
 
+  /** A walk's part from its start, Home; and from there again, the one before it, as a music player's button does. */
+  back(): void {
+    const { done, tour } = demo();
+    if (!tour) return;
+    const again = tour.step >= STARTED;
+    if (again || tour.part > 0) setDemo({ paused: false, tour: { part: again ? tour.part : tour.part - 1, step: 0, n: null } });
+    // Before the first part of a game is the last of the game before, if there was one.
+    else if (done > 0) setDemo({ paused: false, done: done - 1, tour: { part: PARTS.length - 1, step: 0, n: null } });
+    else setDemo({ paused: false, tour: { part: 0, step: 0, n: null } });
+    this.home();
+  }
+
+  /** On to a walk's next part, or to `part`. */
+  part(part = demo().tour!.part + 1): void {
+    if (part >= PARTS.length) return this.skip();
+    setDemo({ paused: false, tour: { part, step: 0, n: null } });
+    this.home();
+  }
+
   home(): void {
     this.leaving = true;
     location.assign(homeHref());
   }
 
-  private count(): void {
+  count(): void {
     if (this.counted) return;
     this.counted = true;
-    setDemo({ done: demo().done + 1 });
+    const { done, tour } = demo();
+    setDemo({ done: done + 1, ...(tour ? { tour: { part: 0, step: 0, n: null } } : {}) });
   }
 
   /** Whether `what` has been in front of the player for `ms`. */
-  private read(what: string, ms: number): boolean {
+  read(what: string, ms: number): boolean {
     const from = this.since.get(what) ?? Date.now();
     this.since.set(what, from);
     return Date.now() - from >= ms;
   }
 
   /** Go to `el` and press it. False when it went away on the way there. */
-  private async tap(el: HTMLElement): Promise<boolean> {
+  async tap(el: HTMLElement): Promise<boolean> {
+    const reach = this.hurry ? REACH_MS / 2 : REACH_MS;
     const r = el.getBoundingClientRect();
     if (r.top < 0 || r.bottom > innerHeight) {
       el.scrollIntoView({ block: 'center', behavior: 'smooth' });
       await sleep(600);
     }
     this.point(spot(el));
-    await sleep(REACH_MS);
+    await sleep(reach);
     if (!el.isConnected || demo().paused) return false;
     // It may have moved while the finger was on its way.
     this.point(spot(el));
@@ -144,7 +169,19 @@ class Player {
     this.finger.style.transform = `translate(${x}px, ${y}px)`;
   }
 
+  /** One move, if it is the player's to make and thought over. */
+  async playOn(): Promise<void> {
+    const at = demoTable();
+    const back = find('.takeseat__btn:not(:disabled)');
+    if (back) await this.tap(back);
+    else if (at?.game && at.room.room?.phase === 'playing') await this.play(at.game, at.room.logGame === at.game.number ? at.room.log : [], at.room.me?.you ?? null);
+  }
+
   private async look(): Promise<void> {
+    if (demo().tour && !this.leaving && !demo().paused) {
+      if (this.stuck()) return this.skip();
+      return this.tour.look();
+    }
     // Paused, or somebody is reading a sheet they opened.
     if (this.leaving || demo().paused || find('.sheet')) {
       this.idle.at = Date.now();
@@ -162,13 +199,15 @@ class Player {
     if (!view) return;
     if (view.phase === 'over') {
       this.count();
-      const home = find('.gameover__home');
+      // Alone, the way back is to the game's screen, and Home from there.
+      const home = find('.gameover__home, .gameover__back');
       if (home && this.read('over', PODIUM_MS)) await this.tap(home);
       return;
     }
     if (view.phase === 'seating') {
       if (this.counted) return this.home();
-      const ready = find('.seating__ready:not([aria-pressed="true"])');
+      // A game left unfinished by the demo before: it starts its own, as Play now does.
+      const ready = find('.seating__row--play') ?? find('.seating__ready:not([aria-pressed="true"])');
       if (ready && this.read('seating', READ_MS)) await this.tap(ready);
       return;
     }
@@ -181,16 +220,9 @@ class Player {
     if (at.game) await this.play(at.game, at.room.logGame === at.game.number ? at.room.log : [], at.room.me?.you ?? null);
   }
 
-  /** Home: the next game in the list, then Play now. A game the list doesn't offer yet is gone to by its address. */
+  /** Home: the next game in the list, whose screen offers Play now. A game the list doesn't offer yet is gone to by its address. */
   private async choose(): Promise<void> {
     const game = nextGame(demo());
-    const go = find('.splash__play');
-    if (go) {
-      if (decodeURIComponent(location.hash.slice(1)) === game) {
-        if (this.read('choices', READ_MS)) await this.tap(go);
-      } else await this.tap(find('.splash__back')!);
-      return;
-    }
     if (!find('.splash__games') || !this.read('home', READ_MS)) return;
     const row = find(`.splash__games [data-game="${game}"]`);
     if (row) {
@@ -246,9 +278,9 @@ class Player {
     }
     if (!next) return;
     // Thinking starts once there is something to tap, and the last trick or the deal has been seen.
-    turn.ready ??= Math.max(now, turn.from + waiting.settle * this.slow()) + THINK[0] + Math.random() * (THINK[1] - THINK[0]);
+    turn.ready ??= Math.max(now, turn.from + waiting.settle * this.slow()) + (THINK[0] + Math.random() * (THINK[1] - THINK[0])) * (this.hurry ? 0.2 : 1);
     if (now < turn.ready) return;
-    if (!this.readLog && waiting.owed === 'play' && ((p.state as { handIndex?: number }).handIndex || p.log.length > 24)) {
+    if (!demo().tour && !this.readLog && waiting.owed === 'play' && ((p.state as { handIndex?: number }).handIndex || p.log.length > 24)) {
       this.readLog = true;
       return this.openLog();
     }
@@ -273,7 +305,7 @@ class Player {
   /** Whether nothing has happened for STUCK_MS that this tab was in sight for. */
   private stuck(): boolean {
     const at = demoTable();
-    const mark = `${location.hash}|${at?.room.room?.phase}|${at?.game?.number}|${at?.room.log.length}`;
+    const mark = `${location.hash}|${demo().tour?.part}.${demo().tour?.step}|${at?.room.room?.phase}|${at?.game?.number}|${at?.room.log.length}`;
     const now = Date.now();
     // A tab asleep counts as no time at all.
     if (!document.hidden) this.idle.ms += Math.min(now - this.idle.at, 1000);

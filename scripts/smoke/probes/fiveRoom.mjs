@@ -21,7 +21,7 @@
 import { spawn } from 'node:child_process';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { BASE, VIEWS, shot, until, wait, tapCard } from '../lib.mjs';
+import { BASE, VIEWS, shot, until, wait, tapCard, openTable } from '../lib.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
 // Its own port, apart from the preview's and room.mjs's, so parallel suites never share one.
@@ -112,9 +112,7 @@ export default {
       const host = await browserAt(browser, 'laptop', '/oh-sht');
       pages.push(host);
       await host.waitForSelector('.seating__ready');
-      await host.locator('.invitecard__card').click();
-      await host.waitForURL(/\?table/, { timeout: 15000 });
-      await host.waitForSelector('.seating__table');
+      await openTable(host);
       const code = await host.evaluate(() => sessionStorage.getItem('whimsy-whist:room'));
       check('Ann lands at the seating of a new room', /^[0-9A-Z]{6}$/.test(code ?? ''), host.url());
       await host.locator('#seat-name').fill(NAMES[0]);
@@ -136,7 +134,7 @@ export default {
       };
       check('Ann sees all four arrive by name', await until(host, arrived, { tries: 80 }), await host.locator('.seat-s__name').allInnerTexts());
       check('the seating of five fits a phone', await fits(last));
-      check('the table is Oh Sh*t’s, its door says so', (await host.locator('.door__game').innerText()) === 'Oh Sh*t');
+      check('the table is Oh Sh*t’s, its title says so', (await host.locator('.seating__title').innerText()) === 'Oh Sh*t');
       await shot(last, 'room5-seating-phone');
 
       // --- Everyone readies; the table deals itself in, with nobody left for an AI.

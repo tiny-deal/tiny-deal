@@ -36,7 +36,7 @@ export default {
       const watch = page.getByRole('button', { name: 'Watch instead', exact: true });
       check(`${view}: Watch instead is offered at your own table`, (await watch.count()) === 1);
       await watch.click();
-      const ready = page.getByRole('button', { name: 'Ready', exact: true });
+      const ready = page.getByRole('button', { name: 'Watch the AIs play', exact: true });
       check(`${view}: a watcher alone has a Ready`, await until(page, async () => (await ready.count()) === 1));
       check(`${view}: and Sit down beside it`, (await page.getByRole('button', { name: 'Sit down', exact: true }).count()) === 1);
       await ready.click();

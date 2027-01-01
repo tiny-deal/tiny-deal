@@ -13,7 +13,7 @@
 import { spawn } from 'node:child_process';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { BASE, VIEWS, shot, until, wait } from '../lib.mjs';
+import { BASE, VIEWS, shot, until, wait, openTable, setRule } from '../lib.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
 // Its own port, apart from the preview's and the other room probes'.
@@ -122,9 +122,7 @@ export default {
       // --- Two browsers, one room.
       const a = await browserAt(browser, 'laptop', '/oceans-eleven?rules=wild:none');
       await a.waitForSelector('.seating__ready');
-      await a.locator('.invitecard__card').click();
-      await a.waitForURL(/table/, { timeout: 15000 });
-      await a.waitForSelector('.seating__table');
+      await openTable(a);
       const code = await a.evaluate(() => sessionStorage.getItem('whimsy-whist:room'));
       const b = await browserAt(browser, 'phone', `/oceans-eleven?room=${code}`);
       await b.waitForSelector('.seating__table');
@@ -135,17 +133,20 @@ export default {
       await a.locator('.seating__ready').click();
       check('one is Ready', await until(b, async () => (await poll(code)).room.people.some((p) => p.ready), { tries: 40 }));
       const change = async (page, value) => {
-        for (let i = 0; i < 6 && (await rules()).wild !== value; i++) {
-          await page.locator('.trules__rule').first().click();
-          await wait(page, 700);
-        }
+        await setRule(page, 'wild', value);
+        await until(a, async () => (await rules()).wild === value.toLowerCase(), { tries: 20 });
       };
-      await change(b, 'twos');
+      await change(b, 'Twos');
       const after = (await poll(code)).room;
       check('the other’s change is the table’s, and clears every Ready', after.rules.wild === 'twos' && after.people.every((p) => !p.ready), after.rules);
       check('and the strip says whose it was', await until(a, async () => /set Wild cards/.test(await a.locator('.strip').innerText()), { tries: 30 }), await a.locator('.strip').innerText());
+      await a.locator('.seating__row--rules').click();
+      check('and the menu says who', /set it to Twos/i.test(await a.locator('.rules__rule[data-rule="wild"] .rules__who').innerText()), await a.locator('.rules').innerText());
+      check('and that anyone may', /Anyone at the table can change these/.test(await a.locator('.rules').innerText()));
+      await a.keyboard.press('Escape');
+      await a.waitForSelector('.rules', { state: 'detached' });
       await shot(b, 'houserules-seating-phone');
-      await change(b, 'none');
+      await change(b, 'None');
       await wait(a, 500);
       await a.locator('.seating__ready').click();
       await b.locator('.seating__ready').click();
@@ -196,8 +197,7 @@ export default {
         return route.fulfill({ status: 403, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: '{"error":"not your seat"}' });
       });
       await st.waitForSelector('.seating__ready');
-      await st.locator('.invitecard__card').click();
-      await st.waitForURL(/table/, { timeout: 15000 });
+      await openTable(st);
       const held = await st.evaluate(() => {
         const room = sessionStorage.getItem('whimsy-whist:room');
         return { room, token: JSON.parse(localStorage.getItem(`whimsy-whist.room.${room}`)).token };

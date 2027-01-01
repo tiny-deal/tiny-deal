@@ -139,6 +139,35 @@ describe('the pretend friend', () => {
     expect(sam((await t.see()).room).role).toBe('seated');
   });
 
+  it('invited to a hand being played, takes an AI’s seat; leaves it for the AI, and the table knows at once', async () => {
+    let now = 1_000_000;
+    const clock = () => now;
+    const server = pretendServer(clock);
+    const line: Line = { down: false, lag: 0 };
+    const client = roomsClient('/', server.fetchOver({ down: false, lag: 0 }));
+    const theirs = roomsClient('/', server.fetchOver(line));
+    const you = await client.open('hearts', 'You', 5);
+    await client.move(FRIEND_ROOM, you.token, { type: 'ready', ready: true });
+    const look = async () => (await client.poll(FRIEND_ROOM, { since: 0, token: you.token })).room as RoomView;
+    for (let i = 0; i < 40 && (await look()).phase !== 'playing'; i++) now += 500;
+    const joined = await theirs.join(FRIEND_ROOM, 'Sam');
+    const f = new Friend(theirs, { room: FRIEND_ROOM, id: joined.you, token: joined.token, name: 'Sam' }, line, { down: false, lag: 0 }, clock, () => 0.5, () => server.heard(FRIEND_ROOM, joined.you, LOST_AFTER_MS + 1));
+    expect((await look()).games[0]!.seats).not.toContain(joined.you);
+    const pass = async () => {
+      for (let i = 0; i < 8; i++) {
+        now += 250;
+        await f.tick();
+      }
+    };
+    await pass();
+    await f.tell('take');
+    await pass();
+    expect((await look()).games[0]!.seats).toContain(joined.you);
+    await f.tell('leave');
+    await f.tick();
+    expect((await look()).people.find((p) => p.id === joined.you)?.role).toBe('lapsed');
+  });
+
   it('holds its move until told to go', async () => {
     const t = await table('german-whist');
     await t.sam.tell('hold');

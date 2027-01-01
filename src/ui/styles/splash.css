@@ -1,21 +1,12 @@
 /* SPDX-License-Identifier: AGPL-3.0-or-later */
 /* tiny-deal · Home (Splash.tsx): a directory. A hand set down over the wordmark, a search by name, the house
-   picks, then every game A to Z, as long as it goes, on the felt itself. The table a game's own home keeps behind
-   it (gameHome.css) is scenery: no taps reach it, and nothing in it is read aloud. */
+   picks, then every game A to Z, as long as it goes, on the felt itself. */
 
 .splash {
   position: relative;
   height: 100dvh;
   overflow: hidden;
   background: var(--bg);
-}
-.splash__behind {
-  position: absolute;
-  inset: 0;
-  z-index: 0;
-  /* A layer of its own: the table's own z-indexes (names over the middle, cards in flight) stay under the menu. */
-  isolation: isolate;
-  pointer-events: none;
 }
 .splash__layer {
   position: absolute;
@@ -116,6 +107,7 @@
   min-height: 56px;
   color: #f4f1ea;
   cursor: pointer;
+  text-decoration: none;
   background: none;
   border: 0;
   border-bottom: 1px solid var(--home-rule);
@@ -150,50 +142,6 @@
 .splash__games--list .splash__game:focus-visible {
   background: rgba(255, 255, 255, 0.06);
 }
-.splash__chosen {
-  display: grid;
-  justify-items: center;
-  text-align: center;
-  margin-top: 18px;
-}
-.splash__name {
-  margin: 0 0 18px;
-  font-size: 2rem;
-  font-weight: 650;
-  color: #f4f1ea;
-}
-.splash__go {
-  width: min(100%, 18rem);
-  display: grid;
-  gap: 10px;
-}
-.splash__go .btn {
-  display: grid;
-  place-items: center;
-  min-height: 54px;
-  font-size: 1.05rem;
-  font-weight: 600;
-  text-decoration: none;
-  border-radius: 12px;
-}
-.splash__table {
-  color: #f4f1ea;
-}
-.splash__back {
-  min-height: 46px;
-  color: var(--page-text);
-  background: color-mix(in srgb, var(--panel) 84%, transparent);
-  border-color: var(--line);
-}
-.splash__name {
-  text-shadow: 0 1px 1px rgba(0, 0, 0, 0.6);
-}
-
-/* The table behind a home is laid out exactly as it is in play, so its cards are the size you would play with on
-   this screen: the scoreboard's room is kept, only empty. */
-.splash__behind .strippanel {
-  visibility: hidden;
-}
 
 /* The gear, where it sits on every table: the felt's own band, laid over the backdrop's (hidden) one. */
 .splash__bar {
@@ -211,12 +159,6 @@
 }
 .splash__bar .feltbar__gear {
   pointer-events: auto;
-}
-
-/* Of that table, only the cards: every piece of interface is hidden, its room kept, so the table lays out as it
-   does in play. */
-.splash__behind :is(.feltbar, .feltcue, .kit-name, .kit3__names, .kit-puck, .kit5__puckline, .kit5__puck, .trumpchip, .chip, .kit-tallies, .kit-phase, .kit__actions, .status, .osbid, .nnbid__chip, .gwstock__count, .stock__count, .eseat__label, .hseat__label, .disclosure__backdrop) {
-  visibility: hidden;
 }
 
 /* Where the scoreboard is a column beside the felt (shell.css: wide and wider than 5:4), the menu and the gear sit

@@ -7,7 +7,7 @@ import { useEffect, type ReactNode } from 'react';
  * Docked (the refresh on a laptop; Astra, round 6), it opens in the right-hand column in place of the strip and the
  * log, with no backdrop: it never covers the felt, which stays playable. Close and Esc still dismiss it.
  */
-export function Sheet({ open, title, onClose, children, docked }: { open: boolean; title: string; onClose(): void; children: ReactNode; docked?: boolean }) {
+export function Sheet({ open, title, onClose, children, docked, close = 'Close' }: { open: boolean; title: string; /** What the way back is called: *Back to Table*. */ close?: string; onClose(): void; children: ReactNode; docked?: boolean }) {
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
@@ -20,7 +20,7 @@ export function Sheet({ open, title, onClose, children, docked }: { open: boolea
       <div className="sheet__head">
         <span className="sheet__title">{title}</span>
         <button type="button" className="btn btn--quiet btn--small" onClick={onClose}>
-          Close
+          {close}
         </button>
       </div>
       <div className="sheet__body">{children}</div>

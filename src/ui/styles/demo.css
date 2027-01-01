@@ -29,7 +29,19 @@
   background: rgb(20 20 24 / 0.6);
   white-space: nowrap;
 }
+.demo__deck {
+  display: flex;
+  gap: 0.25rem;
+}
+/* A thumb's width each, whatever the glyph. */
+.demo__deck .demo__tab {
+  min-width: 2.5rem;
+  min-height: 2rem;
+  font-size: 0.875rem;
+}
 .demo__panel {
+  max-height: calc(100dvh - 9rem);
+  overflow-y: auto;
   width: min(20rem, calc(100vw - 1rem));
   box-sizing: border-box;
   padding: 0.6rem 0.75rem;

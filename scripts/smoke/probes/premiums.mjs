@@ -12,7 +12,7 @@
 import { spawn } from 'node:child_process';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { BASE, VIEWS, shot, tapCard, until, wait } from '../lib.mjs';
+import { BASE, VIEWS, shot, tapCard, until, wait, openTable } from '../lib.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
 // Its own port, apart from the preview's and the other room probes'.
@@ -77,17 +77,15 @@ export default {
 
       // --- At seating, then a table without premium bids.
       const s = await browserAt(browser, 'phone', '/ninety-nine');
-      await s.waitForSelector('.trules__rule');
-      const rule = s.locator('.trules__rule').first();
-      const said = async () => (await rule.getAttribute('aria-label')).replace(/\. Tap.*/, '');
-      const seen = [await said()];
-      for (let i = 0; i < 2; i++) {
-        await rule.click();
-        await wait(s, 300);
-        seen.push(await said());
-        if (i === 0) await shot(s, 'premiums-seating-phone');
-      }
-      check('the table offers Premium Bids: On, then Call Trump, then Off', seen.join('; ') === 'Premium Bids: On; Premium Bids: Call Trump; Premium Bids: Off', seen);
+      await s.waitForSelector('.seating__row--rules');
+      await s.locator('.seating__row--rules').click();
+      const choices = s.locator('.rules__rule[data-rule="premium"] .rules__choice');
+      check('the menu offers Premium Bids: Off, On, Call Trump, and starts at On', (await choices.allInnerTexts()).join() === 'Off,On,Call Trump' && (await s.locator('.rules__rule[data-rule="premium"] [aria-checked="true"]').innerText()) === 'On', await choices.allInnerTexts());
+      await choices.first().click();
+      await wait(s, 300);
+      await shot(s, 'premiums-seating-phone');
+      await s.keyboard.press('Escape');
+      await s.waitForSelector('.rules', { state: 'detached' });
       await s.locator('.seating__ready').click();
       // Every phase the table is ever in, watched from before the bids.
       await s.evaluate(() => {
@@ -130,8 +128,7 @@ export default {
       // --- Two browsers, one room.
       const a = await browserAt(browser, 'laptop', '/ninety-nine?rules=premium:calls');
       await a.waitForSelector('.seating__ready');
-      await a.locator('.invitecard__card').click();
-      await a.waitForURL(/table/, { timeout: 15000 });
+      await openTable(a);
       const code = await a.evaluate(() => sessionStorage.getItem('whimsy-whist:room'));
       const b = await browserAt(browser, 'phone', `/ninety-nine?room=${code}`);
       await b.waitForSelector('.seating__table');

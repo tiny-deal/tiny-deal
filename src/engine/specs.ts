@@ -151,7 +151,7 @@ export const schnapsenSpec: TableSpec<SchnapsenState, SchnapsenAction> = {
 
 /** Oh Sh*t at a table of `seats`. Untouched and at other than five, a game's own log hasn't said so yet (`unsaid`). */
 const ohShtOf = (seats: number): TableSpec<OhShtState, OhShtAction> => {
-  const opening: OhShtRules = seats === OH_SHT_RULES.seats ? OH_SHT_RULES : { seats, unsaid: true };
+  const opening: OhShtRules = seats === OH_SHT_RULES.seats ? OH_SHT_RULES : { ...OH_SHT_RULES, seats, unsaid: true };
   return withHouseRules(
     {
       seats,

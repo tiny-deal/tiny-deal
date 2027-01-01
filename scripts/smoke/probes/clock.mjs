@@ -34,7 +34,10 @@ export default {
   async run({ browser, check }) {
     const theirs = async () => {
       const p = await table(browser, '/oceans-eleven?rules=pace:fast&friend=late');
-      check('the pace is one of the table’s rules', /Pace\s*(Fast\s*)?(Medium\s*)?(Slow)?/.test(await p.locator('.trules').innerText()) && (await p.getByRole('button', { name: /^Pace: Fast/ }).count()) === 1);
+      await p.locator('.seating__row--rules').click();
+      check('the pace is one of the table’s rules', (await p.locator('.rules__rule[data-rule="pace"] [aria-checked="true"]').innerText()) === 'Fast');
+      await p.keyboard.press('Escape');
+      await p.waitForSelector('.rules', { state: 'detached' });
       await p.locator('.seating__ready').click();
       await p.waitForSelector('.table', { timeout: 15000 });
       await p.getByRole('button', { name: 'Flip' }).click();
@@ -156,7 +159,9 @@ export default {
     // On your own there is no clock, and no pace to choose.
     const solo = async () => {
       const p = await table(browser, '/hearts');
-      check('your own table has no pace', (await p.getByRole('button', { name: /^Pace/ }).count()) === 0 && (await p.getByRole('button', { name: /^Play to/ }).count()) === 1);
+await p.locator('.seating__row--rules').click();
+      await p.waitForSelector('.rules__rule[data-rule="to"]');
+      check('your own table has no pace', (await p.locator('.rules__rule[data-rule="pace"]').count()) === 0);
       await p.context().close();
     };
 

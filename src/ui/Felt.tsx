@@ -112,6 +112,7 @@ export function FeltBar({
   onHome,
   open = null,
   onSettings,
+  lobby,
 }: {
   /** The game at this table. */
   game?: string;
@@ -124,6 +125,8 @@ export function FeltBar({
   /** Which door's sheet is open. */
   open?: 'title' | 'gear' | null;
   onSettings(): void;
+  /** The game's own screen (Seating.tsx) says its name itself, large: no door to it here. */
+  lobby?: boolean;
 }) {
   const update = useUpdate();
   const gear = (
@@ -158,7 +161,7 @@ export function FeltBar({
         </span>
       </button>
       <span className="feltbar__tools">
-        <button
+        {!lobby && <button
           type="button"
           className={`feltbar__title feltbar__title--button ${open === 'title' ? 'feltbar__door--open' : ''}`}
           onClick={onTable}
@@ -171,7 +174,7 @@ export function FeltBar({
             <span className="door__game">{game}</span>
           </span>
           <span className="feltbar__chev" aria-hidden="true" />
-        </button>
+        </button>}
         {gear}
       </span>
     </header>

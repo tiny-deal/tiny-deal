@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * Oh Sh*t's player on the shared engine (docs/backlog.md, phase A; docs/plans/20-oh-sht.md): each decision put to
- * the engine (engine/pimc.ts) as a problem, driven only by the knobs (knobs.ts). A hand is worth 10 plus the bid if
- * the bid is made and nothing if not, so every judge gives the engine the deciding seat's points for the hand.
+ * the engine (engine/pimc.ts) as a problem, driven only by the knobs (knobs.ts). A hand is worth the
+ * engine's own `handPoints`, by the table's rules, so every judge gives the engine the deciding seat's points for the
+ * hand, and a house rule about scoring changes how it bids with nothing said here.
  *
  * - **The bid**: every legal bid on the same imagined deals. In each, the seats still to bid bid by the count (the
  *   Dealer stuck), then the hand is played out by the policy in every seat, each playing to its own bid; a bid is
@@ -27,7 +28,7 @@ export interface OhShtAgent {
 }
 
 /**
- * A slip, Oh Sh*t's way. Every judgement here is 0 or 10 plus a bid, so candidates often tie exactly, and the
+ * A slip, Oh Sh*t's way. Judgements here are a few round numbers (by the Standard scoring, 0 or 10 plus a bid), so candidates often tie exactly, and the
  * engine's `choose` would draw among the tied at random, which throws away the policy's (or the count's) choice
  * among them. So a slip goes only to a candidate that looked worse; among those tied with the best, the preferred one
  * stands. At 0 slips it is `best`, and draws nothing.
@@ -86,7 +87,7 @@ function assessBid(view: OhShtView, rng: Rng, k: OhShtKnobs, deadline: number | 
       const sim = simFrom(view, hands, bidsFor(view, hands, n));
       sim.turn = eldest(view.dealer, view.rules.seats);
       playOut(sim);
-      return { value: handPoints(n, sim.won[me]!), made: sim.won[me] === n };
+      return { value: handPoints(n, sim.won[me]!, view.size, view.rules), made: sim.won[me] === n };
     },
   };
   const rated = evaluate(problem, rng, { clock: deadline === null ? null : { deadline, minDeals: MIN_DEALS } })!;
@@ -108,7 +109,7 @@ function assessPlay(view: OhShtView, rng: Rng, k: OhShtKnobs, deadline: number |
       const sim = simFrom(view, hands, bids);
       playIdx(sim, toIdx(card));
       playOut(sim);
-      return handPoints(bids[me]!, sim.won[me]!);
+      return handPoints(bids[me]!, sim.won[me]!, view.size, view.rules);
     },
   };
   const rated = evaluate(problem, rng, { clock: deadline === null ? null : { deadline, minDeals: MIN_DEALS } })!;

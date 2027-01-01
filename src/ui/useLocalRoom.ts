@@ -9,13 +9,13 @@
  *
  * The one thing a networked room doesn't need and this must do itself:
  * survive a reload. A networked room's state lives on the server; a local
- * room's lives only in this tab, so on mount it rebuilds itself from the
- * same per-game save (`STORES`, in games.ts) solo has always used — already
- * dealt and mid-hand if there's one to resume, fresh at seating otherwise —
- * and after every move it writes the current hand back to that save, so the
- * next reload finds it. A finished or stopped game is not resumed as a game
- * (there is nothing left to play): it is simply not there next time, the
- * same as arriving at a fresh seating today.
+ * room's lives only in this tab, so after every move it writes the current
+ * hand to the same per-game save (`STORES`, in games.ts) solo has always
+ * used. A reload in the middle of a hand rebuilds that hand at once; coming
+ * back to the game any other way (from Home, by its address) finds its
+ * screen instead, with the unfinished game offered there as *Resume*
+ * (`paused`, ADR 0023). A finished or stopped game is not resumed as a game
+ * (there is nothing left to play): it is simply not there next time.
  *
  * One thing a real room's normal deal never needs, which only a lone
  * occupant's local room does: **a deal link** (`?seed=`), which bypasses the
@@ -34,8 +34,10 @@ import { appendAction, createRoom, moveRoom, pollRoom, RoomError, type StoredGam
 import { appLevel, type Level } from '../ai/types';
 import { arrange, castForGame, castOf, cleanCast, seatCast, seatLevels } from '../rooms/table';
 import { isRulesEntry } from '../engine/houseRules';
+import type { Card } from '../engine/cards';
 import { specOfLog } from '../engine/specs';
-import { askedRules, givesWay, rulesDrawn, rulesToDeal } from './dealRules';
+import { askedRules, givesWay, rulesDrawn, rulesOf, rulesToDeal, startingRules } from './dealRules';
+import { saveMyRules } from './myRules';
 import { replayable, seatedActions, SPECS, STORES } from './games';
 import { GAME_UI } from './gameRegistry';
 import { seedFromUrl, stepFromUrl } from './storage';
@@ -43,6 +45,8 @@ import { STAGE, stagedRules } from './stage';
 import type { RoomController, RoomSeat } from './useRoom';
 
 const LOCAL = 'LOCAL';
+/** The seating every local table is pinned to: you at real seat 0, whatever the game seats (see the build, below). */
+const ARRANGEMENT = 11;
 
 /**
  * Your table's cast, as solo last left it (plan 17): a local room lives only
@@ -97,12 +101,60 @@ const NOTHING: RoomController = {
  *  game that plays there: whether this exact deal is assisted. */
 export interface LocalRoomExtra {
   assisted: boolean;
+  /** An unfinished game of this one, waiting to be resumed. Null once it is, or once another is dealt over it. */
+  paused: PausedGame | null;
+  /** Pick the paused game up where it stopped. */
+  resume(): Promise<void>;
+  /** From game over: the same table dealt again at once, by your house rules as they stand, with no screen between. */
+  rematch(): Promise<void>;
+}
+
+/** What the game's screen shows of the game waiting there. */
+export interface PausedGame {
+  /** Each seat's AI by the name it plays under; null for yours, which is seat 0. */
+  names: (string | null)[];
+  scores: number[];
+  /** Your cards as you left them; none between hands. */
+  hand: readonly Card[];
+}
+
+/**
+ * The tab is in the middle of a hand of this game: a reload goes back to it. Kept by the tab, and forgotten at Home
+ * (Splash.tsx), so any other way in finds the game's screen, with Resume on it.
+ */
+const PLAYING_KEY = 'whimsy-whist:playing';
+function notePlaying(game: GameKey | null): void {
+  try {
+    if (game) sessionStorage.setItem(PLAYING_KEY, game);
+    else sessionStorage.removeItem(PLAYING_KEY);
+  } catch {
+    // No storage: a reload finds the game's screen, a tap from the hand.
+  }
+}
+const wasPlaying = (game: GameKey): boolean => {
+  try {
+    return sessionStorage.getItem(PLAYING_KEY) === game;
+  } catch {
+    return false;
+  }
+};
+/** You went Home: the hand is put down, not left open. */
+export const putDown = (): void => notePlaying(null);
+
+/** The match has gone to a table others can reach (rooms.ts), and this page is on its way there: nothing more of it is saved here. */
+let movedOut = false;
+export function moveOut(game: GameKey): void {
+  movedOut = true;
+  dropUnfinished(game);
+  putDown();
+  // Back, in the browser, may show this page again as it was left: the hand is not here any more.
+  window.addEventListener('pageshow', (e) => e.persisted && location.reload());
 }
 
 /** A resumable save, as much of it as still replays (a rule may have
  *  changed under it since: `replayable`), and not already over — nothing
  *  left to play, so there is nothing to seed. */
-function resumable(game: GameKey): { seed: number; dealer: number; actions: unknown[]; levels?: (Level | null)[] } | null {
+function resumable(game: GameKey): { seed: number; dealer: number; actions: unknown[]; levels?: (Level | null)[]; undealt?: true } | null {
   const saved = STORES[game].load();
   if (!saved) return null;
   const kept = replayable(SPECS[game], saved);
@@ -110,16 +162,22 @@ function resumable(game: GameKey): { seed: number; dealer: number; actions: unkn
   return { ...saved, actions: kept.actions };
 }
 
-/** This browser has an unfinished game of `game` against the AIs (Home's *Resume previous game*). Never throws. */
-export function hasUnfinished(game: GameKey): boolean {
-  try {
-    return resumable(game) !== null;
-  } catch {
-    return false;
-  }
+type Saved = NonNullable<ReturnType<typeof resumable>>;
+
+/** A saved game as its screen shows it, or null when none of it was dealt: nobody has seen a card, so there is nothing to resume. */
+export function pausedGame(game: GameKey, saved: Saved, cast: readonly CastMember[]): PausedGame | null {
+  if (saved.undealt) return null;
+  const spec = specOfLog(game, saved.actions);
+  const state = spec.replay(saved as { seed: number; dealer: number; actions: never[] }) as { hands?: readonly (readonly Card[])[] };
+  const named = castForGame(cast, saved.seed);
+  return {
+    names: seatCast(arrange(ARRANGEMENT, [0], spec.seats)).map((c) => (c === null ? null : (named[c]?.name ?? 'AI'))),
+    scores: spec.scores(state as never),
+    hand: state.hands?.[0] ?? [],
+  };
 }
 
-/** Drop this browser's unfinished game of `game` (Home's *Play now* starts afresh: D3 A). Never throws. */
+/** Drop this browser's unfinished game of `game` (*Play now* starts afresh, on purpose: D3 A). Never throws. */
 export function dropUnfinished(game: GameKey): void {
   try {
     STORES[game].clear();
@@ -160,7 +218,8 @@ export async function seedLocalGame(
     cast: sat,
     names: sat.map((c) => (c === null ? null : cast[c]!.name)),
     levels: seatLevels(game, seats, sat, cast),
-    rules: room.rules ?? {},
+    // Its own, not the table's next: a paused game keeps the rules it was dealt by.
+    rules: isRulesEntry(deal.actions[0]) ? deal.actions[0].set : {},
     over: false,
     winners: null,
     lastDealer: null,
@@ -182,7 +241,7 @@ export async function seedLocalGame(
  * `staged`: a table drawn for show (a staged address, or the splash's backdrop), dealt at once and never reading or
  * writing this browser's saves, so it can't disturb a game being played in another tab.
  */
-export function useLocalRoom(game: GameKey | null, staged: boolean = STAGE !== null): RoomController & LocalRoomExtra {
+export function useLocalRoom(game: GameKey | null, staged: boolean = STAGE !== null, resumeNow = false): RoomController & LocalRoomExtra {
   const store = useRef(memoryStore());
   const tokenRef = useRef<string | null>(null);
   const logGameRef = useRef<number | null>(null);
@@ -193,6 +252,8 @@ export function useLocalRoom(game: GameKey | null, staged: boolean = STAGE !== n
   const [ready, setReady] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [assisted, setAssisted] = useState(false);
+  const [paused, setPaused] = useState<PausedGame | null>(null);
+  const waiting = useRef<Saved | null>(null);
 
   const refresh = useCallback(async () => {
     if (!tokenRef.current) return;
@@ -211,8 +272,9 @@ export function useLocalRoom(game: GameKey | null, staged: boolean = STAGE !== n
     }
   }, []);
 
-  // Bootstrap once: create the room, then either resume a save, open the
-  // deal a `?seed=` link named, or leave it gameless at seating. Runs
+  // Bootstrap once: create the room, then either go back to the hand this tab
+  // was in, open the deal a `?seed=` link named, or leave it gameless at
+  // seating, an unfinished game waiting beside it. Runs
   // exactly once per page load, since `game` never changes under a mounted
   // page (switching games is a navigation).
   //
@@ -234,17 +296,19 @@ export function useLocalRoom(game: GameKey | null, staged: boolean = STAGE !== n
       const match = step === null || urlSeed !== null ? undefined : GAME_UI[game].backdrop;
       const matchRules = isRulesEntry(match?.actions[0]) ? match.actions[0].set : {};
       const asked = staged ? stagedRules() : match ? matchRules : askedRules(game);
+      // A deal somebody sends is played as they sent it; only a table of your own starts with your house rules.
+      const own = staged || match ? asked : startingRules(game);
       const linkedRules = rulesToDeal(game, asked);
       const linked = match ? { seed: match.seed, dealer: match.dealer, actions: match.actions.slice(0, step!) } : urlSeed !== null ? { seed: urlSeed, dealer: firstDealer(seatsFor(game, asked)), actions: linkedRules ? [linkedRules as unknown] : [] } : null;
       if (linked && !match && step !== null) linked.actions = await (await import('./playedTo')).playedTo(game, linked, step);
       const unfinished = linked || !fromStorage ? null : resumable(game);
-      const saved = unfinished && !staged && givesWay(unfinished.actions, linkedRules) ? null : unfinished;
+      // Back to the hand at once, or left on the table to be resumed.
+      const back = resumeNow || wasPlaying(game);
+      const saved = unfinished && back && !givesWay(unfinished.actions, rulesToDeal(game, own)) ? unfinished : null;
 
-      // A resumed game's rules are its table's, for the next game too.
-      const savedRules = isRulesEntry(saved?.actions[0]) ? saved.actions[0] : null;
       // Your own AIs, if this browser has met them before.
       const kept = fromStorage && !staged ? loadCast() : null;
-      const created = await createRoom(store.current, browserIds, Date.now(), { game, name: 'You', ...(kept ? { cast: kept } : {}), rules: savedRules ? savedRules.set : asked });
+      const created = await createRoom(store.current, browserIds, Date.now(), { game, name: 'You', ...(kept ? { cast: kept } : {}), rules: own });
       if (cancelled) return;
       // A local room only ever seats one human, so which real seat is yours
       // carries no fairness question the way it does for people sharing a
@@ -258,7 +322,7 @@ export function useLocalRoom(game: GameKey | null, staged: boolean = STAGE !== n
       // always has.
       const room = await store.current.get(LOCAL);
       if (room) {
-        room.arrangement = 11;
+        room.arrangement = ARRANGEMENT;
         const levels = kept || !fromStorage || staged ? null : oldLevels();
         if (levels) room.cast = castOf(room).map((m, i) => ({ ...m, level: levels[i] ?? m.level }));
         room.version += 1;
@@ -274,6 +338,14 @@ export function useLocalRoom(game: GameKey | null, staged: boolean = STAGE !== n
         await seedLocalGame(store.current, game, saved);
       }
       if (cancelled) return;
+      // A side feature (rule 9): a save that can't be shown is no reason not to set the table.
+      try {
+        const shown = unfinished && !saved && room ? pausedGame(game, unfinished, castOf(room)) : null;
+        waiting.current = shown && unfinished;
+        setPaused(shown);
+      } catch (err) {
+        console.error('tiny-deal: the unfinished game would not be shown', err);
+      }
       // Only once the room is whole is it yours to read: a half-built one is thrown away below.
       tokenRef.current = created.token;
       setMe({ room: LOCAL, you: created.you, token: created.token, name: 'You' });
@@ -302,12 +374,13 @@ export function useLocalRoom(game: GameKey | null, staged: boolean = STAGE !== n
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [game]);
 
-  // The sweep runs on every read; nothing here polls a network, but a
-  // countdown (the resolve window, the game-over gloat) still needs a timer
-  // to tick against, the same one poll arriving repeatedly would give a
-  // networked room.
+  // The sweep runs on every read; nothing here polls a network, but the
+  // resolve window still needs a timer to tick against, the same one poll
+  // arriving repeatedly would give a networked room. Game over has none:
+  // alone, the podium stands until you tap (Rematch, or back to the game's
+  // screen), since nobody else is waiting to move on.
   useEffect(() => {
-    if (!room || (room.resolveIn === null && room.overIn === null)) return;
+    if (!room || room.resolveIn === null) return;
     const id = window.setInterval(() => void refresh(), 250);
     return () => window.clearInterval(id);
   }, [room, refresh]);
@@ -319,16 +392,19 @@ export function useLocalRoom(game: GameKey | null, staged: boolean = STAGE !== n
   // game at seating, and filing that one under the page's game made a
   // reload replay it as the wrong game and throw it away.
   useEffect(() => {
-    if (!game || !room || staged) return;
+    if (!game || !room || staged || movedOut) return;
     const latest = room.games[room.games.length - 1];
-    if (!latest || logGame !== latest.number) return;
+    // A game of AIs you only watched is nobody's to resume, and must not replace the one that is.
+    if (!latest || logGame !== latest.number || !latest.seats.includes(room.you)) return;
     const store = STORES[latest.game];
     if (latest.over) {
       store.clear();
+      notePlaying(null);
     } else {
+      notePlaying(latest.game);
       // Not dealt yet, its log is empty: the rules it was drawn by are kept as the entry it will open with.
       const entry = log.length === 0 ? rulesToDeal(latest.game, rulesDrawn(latest)) : null;
-      store.save({ seed: latest.seed, dealer: latest.dealer, actions: entry ? [entry] : log.map((a) => a.action), difficulty: 'medium', levels: [...latest.levels], tally: store.emptyTally() });
+      store.save({ seed: latest.seed, dealer: latest.dealer, actions: entry ? [entry] : log.map((a) => a.action), difficulty: 'medium', levels: [...latest.levels], tally: store.emptyTally(), ...(latest.dealt ? {} : { undealt: true }) });
     }
   }, [game, room, log, logGame, staged]);
 
@@ -339,10 +415,12 @@ export function useLocalRoom(game: GameKey | null, staged: boolean = STAGE !== n
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [castNow]);
 
-  const move = useCallback(async (m: TableMove) => {
+  // Several moves are one to whoever is looking: only what the last leaves is drawn.
+  const moves = useCallback(async (...all: [TableMove, ...TableMove[]]) => {
     if (!tokenRef.current) return;
     try {
-      const view = await moveRoom(store.current, browserIds, Date.now(), LOCAL, { token: tokenRef.current, ...m });
+      let view = await moveRoom(store.current, browserIds, Date.now(), LOCAL, { token: tokenRef.current, ...all[0] });
+      for (const m of all.slice(1)) view = await moveRoom(store.current, browserIds, Date.now(), LOCAL, { token: tokenRef.current, ...m });
       const latest = view.games.length - 1;
       // Fetch the new game's log before committing any state: `logGame` and
       // `log` must change together, in one render, or a game mounted in
@@ -357,11 +435,33 @@ export function useLocalRoom(game: GameKey | null, staged: boolean = STAGE !== n
         setLog(newLog);
       }
       setAssisted(false); // any move through the normal ballot deals a fresh, unassisted game
+      // Alone, the table's rules are yours, and stay set the next time (myRules.ts).
+      if (all.some((m) => m.type === 'rule') && !staged) saveMyRules(view.statusQuo, rulesOf(view.statusQuo, view.rules));
+      // Dealt over: the unfinished game is thrown away, on purpose (*Play now*).
+      if (view.phase === 'playing' && view.games[latest]?.seats.includes(view.you)) {
+        waiting.current = null;
+        setPaused(null);
+      }
       setError(null);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'the table broke');
     }
-  }, []);
+  }, [staged]);
+  const move = useCallback((m: TableMove) => moves(m), [moves]);
+  const rematch = useCallback(() => moves({ type: 'onward', onward: true }, { type: 'ready', ready: true }), [moves]);
+  const resume = useCallback(async () => {
+    const saved = waiting.current;
+    if (!saved || !game) return;
+    waiting.current = null;
+    try {
+      await seedLocalGame(store.current, game, saved);
+      await refresh();
+    } catch (err) {
+      console.error('tiny-deal: the unfinished game would not be resumed', err);
+      setError('That game could not be picked up. Play now starts a new one.');
+    }
+    setPaused(null);
+  }, [game, refresh]);
 
   const append = useCallback(async (seat: number, action: unknown, index: number, gameNumber: number, by?: Algorithm): Promise<boolean> => {
     if (!tokenRef.current) return false;
@@ -377,7 +477,8 @@ export function useLocalRoom(game: GameKey | null, staged: boolean = STAGE !== n
   }, []);
 
   return useMemo<RoomController & LocalRoomExtra>(() => {
-    if (!game) return { ...NOTHING, assisted: false };
-    return { room, log, logGame, logReady: ready, moved: null, me, error, gone: false, move, append, assisted };
-  }, [game, room, log, logGame, ready, me, error, move, append, assisted]);
+    const extra = { paused, resume, rematch };
+    if (!game) return { ...NOTHING, assisted: false, ...extra };
+    return { room, log, logGame, logReady: ready, moved: null, me, error, gone: false, move, append, assisted, ...extra };
+  }, [game, room, log, logGame, ready, me, error, move, append, assisted, paused, resume, rematch]);
 }

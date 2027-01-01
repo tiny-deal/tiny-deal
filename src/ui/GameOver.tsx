@@ -6,8 +6,10 @@
  * raised in the middle, second to its left, third to its right, each with its
  * trophy, place, name and score. A thin handful of ironic confetti drifts down
  * once and then just lies on the felt, under the cards, names and buttons.
- * Next game sits under it, the bar draining over GAME_OVER_MS; most of those
- * who played voting moves the table on sooner.
+ * With friends, Next game sits under it, the bar draining over GAME_OVER_MS;
+ * most of those who played voting moves the table on sooner. Alone there is
+ * nobody to wait for and so no clock: Rematch deals again at once, or you go
+ * back to the game's screen (ADR 0023).
  */
 import { useEffect, useMemo, useState, type CSSProperties } from "react";
 import { createPortal } from "react-dom";
@@ -46,9 +48,12 @@ const bit = (k: number, n: number) => {
 export function GameOver({
   room,
   game,
+  rematch,
 }: {
   room: RoomController;
   game: GameView;
+  /** Your own table's way on: deal again, now. */
+  rematch?: () => Promise<void>;
 }) {
   const view = room.room!;
   const you = room.me?.you ?? null;
@@ -56,13 +61,15 @@ export function GameOver({
   // The count down, ticking locally between polls.
   const [left, setLeft] = useState(view.overIn ?? 0);
   useEffect(() => setLeft(view.overIn ?? 0), [view.overIn]);
+  const alone = rematch !== undefined;
   useEffect(() => {
+    if (alone) return;
     const t = window.setInterval(
       () => setLeft((ms) => Math.max(0, ms - 250)),
       250,
     );
     return () => window.clearInterval(t);
-  }, []);
+  }, [alone]);
 
   // The podium stands on the stage, over the table; the confetti lies on the
   // felt under it, so it never covers a card or a name. Found once mounted.
@@ -178,7 +185,7 @@ export function GameOver({
               Lab opponent: {labLabel(labBy, game.game)}
             </p>
           )}
-          <div className="gameover__next">
+          {rematch ? <Alone game={game} watched={!playing} rematch={rematch} back={() => room.move({ type: "onward", onward: true })} /> : <div className="gameover__next">
             {playing && (
               <button
                 type="button"
@@ -206,7 +213,7 @@ export function GameOver({
             <a className="btn btn--quiet gameover__home" href={homeHref()}>
               Home
             </a>
-          </div>
+          </div>}
         </div>
       </div>
     </div>
@@ -216,6 +223,30 @@ export function GameOver({
       {spots.stage ? createPortal(podium, spots.stage) : null}
       {spots.felt ? createPortal(<Confetti />, spots.felt) : null}
     </>
+  );
+}
+
+/** Alone, the two ways on, and no hurry over either. */
+function Alone({ game, watched, rematch, back }: { game: GameView; watched: boolean; rematch(): Promise<void>; back(): Promise<void> }) {
+  const [busy, setBusy] = useState(false);
+  return (
+    <div className="gameover__next gameover__next--alone">
+      <button
+        type="button"
+        className="btn btn--primary btn--play gameover__rematch"
+        disabled={busy}
+        onClick={() => {
+          // One tap is one game: a second would find nothing to vote for, and say Ready to the next.
+          setBusy(true);
+          void rematch().finally(() => setBusy(false));
+        }}
+      >
+        {watched ? "Watch another" : "Rematch"}
+      </button>
+      <button type="button" className="btn btn--quiet gameover__back" onClick={() => void back()}>
+        Back to {gameLabel(game.game)}
+      </button>
+    </div>
   );
 }
 

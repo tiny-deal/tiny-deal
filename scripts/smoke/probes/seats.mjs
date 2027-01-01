@@ -12,7 +12,7 @@
 import { spawn } from 'node:child_process';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { BASE, VIEWS, shot, tapCard, until, wait } from '../lib.mjs';
+import { BASE, VIEWS, shot, tapCard, until, wait, openTable, setRule } from '../lib.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
 // Its own port, apart from the preview's and the other room probes'.
@@ -51,8 +51,14 @@ async function browserAt(browser, view, path) {
   return page;
 }
 
-const rule = (page) => page.locator('.trules__rule').first();
-const said = async (page) => (await rule(page).getAttribute('aria-label')).replace(/\. .*/, '');
+/** How many seats the menu says, looked up and shut again. */
+const said = async (page) => {
+  await page.locator('.seating__row--rules').click();
+  const at = await page.locator('.rules__rule[data-rule="seats"] [aria-checked="true"]').innerText();
+  await page.keyboard.press('Escape');
+  await page.waitForSelector('.rules', { state: 'detached' });
+  return `Seats: ${at}`;
+};
 /** The chairs at seating, you among them, by where each is drawn: two in one place would count once. */
 const chairs = (page) =>
   page.evaluate(() => new Set([...document.querySelectorAll('.seating__table .seat-s')].map((e) => { const r = e.getBoundingClientRect(); return `${Math.round(r.left)},${Math.round(r.top)}`; })).size);
@@ -122,32 +128,31 @@ async function alone(browser, check, n) {
 
 async function atSeating(browser, check) {
   const s = await browserAt(browser, SMALL, '/oh-sht');
-  await s.waitForSelector('.trules__rule');
+  await s.waitForSelector('.seating__row--rules');
   const seen = [];
-  for (let i = 0; i < 3; i++) {
+  for (const [i, n] of ['5', '6', '4'].entries()) {
+    await setRule(s, 'seats', n);
+    await wait(s, 300);
     seen.push(`${await said(s)}, ${await chairs(s)} chairs`);
     await shot(s, `seats-seating-${i}-small`);
-    await rule(s).click();
-    await wait(s, 300);
   }
-  check('at seating a tap goes round 5, 6 and 4, and the chairs with it', seen.join('; ') === 'Seats: 5, 5 chairs; Seats: 6, 6 chairs; Seats: 4, 4 chairs', seen);
+  check('the menu sets 5, 6 or 4, and the chairs with it', seen.join('; ') === 'Seats: 5, 5 chairs; Seats: 6, 6 chairs; Seats: 4, 4 chairs', seen);
   await s.context().close();
 }
 
 async function open(browser, view = 'laptop') {
   const a = await browserAt(browser, view, '/oh-sht');
   await a.waitForSelector('.seating__ready');
-  await a.locator('.invitecard__card').click();
-  await a.waitForURL(/table/, { timeout: 15000 });
+  await openTable(a);
   return { a, code: await a.evaluate(() => sessionStorage.getItem('whimsy-whist:room')) };
 }
 
 async function roomOfTwo(browser, check) {
   const { a, code } = await open(browser);
   const b = await browserAt(browser, 'phone', `/oh-sht?room=${code}`);
-  await b.waitForSelector('.trules__rule');
+  await b.waitForSelector('.seating__row--rules');
   await until(a, async () => (await poll(code)).room.people.length === 2, { tries: 60 });
-  await rule(b).click();
+  await setRule(b, 'seats', '6');
   check('room: the friend sets six, and both see six chairs', await until(a, async () => (await said(a)) === 'Seats: 6' && (await chairs(a)) === 6 && (await chairs(b)) === 6, { tries: 60 }), [await said(a), await chairs(a), await chairs(b)]);
   await shot(b, 'seats-room-seating-phone');
   for (const p of [a, b]) await p.locator('.seating__ready').click();
@@ -176,11 +181,13 @@ async function crowd(browser, check) {
   const role = async () => (await poll(code)).room.people.find((p) => p.id === late.you)?.role;
   check('a sixth person at a table of five watches', (await role()) === 'watching', late);
   await until(a, async () => (await a.locator('.seat-s__name').allInnerTexts()).includes('Eve'), { tries: 40 });
-  await rule(a).click();
+  await setRule(a, 'seats', '6');
   check('a table made six seats them', await until(a, async () => (await role()) === 'seated' && (await said(a)) === 'Seats: 6', { tries: 40 }), [await role(), await said(a)]);
   await until(a, async () => (await a.locator('.seat-s__name').allInnerTexts()).includes('Flo'), { tries: 40 });
   await shot(a, 'seats-six-people-phone');
-  check('with six sitting there is no smaller table to choose', await rule(a).isDisabled(), await rule(a).getAttribute('aria-label'));
+  await a.locator('.seating__row--rules').click();
+  const offered = await a.locator('.rules__rule[data-rule="seats"] .rules__choice').evaluateAll((els) => els.map((e) => e.disabled));
+  check('with six sitting there is no smaller table to choose', offered.join() === 'true,true,false', offered);
   await a.context().close();
 }
 

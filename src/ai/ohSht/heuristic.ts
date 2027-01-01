@@ -6,13 +6,14 @@
  *   so a playout of a ten-card hand is a few hundred array steps.
  * - **The policy**: a fair player, seeing only its own hand, the cards played, the trick and the bids. It plays to
  *   land its bid: wanting tricks, it wins them as cheaply as it can and leads its sure winners; wanting none, it ducks
- *   under the trick and throws its dangerous cards; once its bid is out of reach, it plays as if it wanted none.
+ *   under the trick and throws its dangerous cards; once its bid is out of reach, it plays as if it wanted none, or, where
+ *   every trick still scores (the Alternate scoring), as if it wanted them all.
  * - **The count**: a bid by adding up what each card is likely to take, the Dealer kept off the forbidden number.
  *
  * None of it looks at another seat's cards, so the same policy plays every seat of an imagined deal.
  */
 import { FULL_DECK, rankOf, suitOf, SUITS, type Card, type Suit } from '../../engine/cards';
-import { forbiddenFor, type OhShtView, type Seat } from '../../engine/ohSht';
+import { forbiddenFor, tricksAlwaysPay, type OhShtView, type Seat } from '../../engine/ohSht';
 import { shuffle, type Rng } from '../../engine/rng';
 
 export const SUIT_INDEX: Record<Suit, number> = { S: 0, H: 1, D: 2, C: 3 };
@@ -31,12 +32,14 @@ export interface Sim {
   trickSeats: number[];
   turn: number;
   trump: number;
+  /** A trick scores even when the bid is missed (`tricksAlwaysPay`). */
+  tricksPay: boolean;
   /** 1 for each card already played (public), so the policy can tell a sure winner. */
   gone: Uint8Array;
 }
 
 export function copySim(s: Sim): Sim {
-  return { hands: s.hands.map((h) => h.slice()), bids: s.bids.slice(), won: s.won.slice(), trick: s.trick.slice(), trickSeats: s.trickSeats.slice(), turn: s.turn, trump: s.trump, gone: s.gone.slice() };
+  return { hands: s.hands.map((h) => h.slice()), bids: s.bids.slice(), won: s.won.slice(), trick: s.trick.slice(), trickSeats: s.trickSeats.slice(), turn: s.turn, trump: s.trump, tricksPay: s.tricksPay, gone: s.gone.slice() };
 }
 
 /** How strong a card is in a trick: a trump beats any other suit; a card off the led suit is nothing. */
@@ -71,7 +74,8 @@ export function policyCard(s: Sim): number {
   if (legal.length === 1) return legal[0]!;
   const need = s.bids[me]! - s.won[me]!;
   const left = hand.length;
-  const want = need > 0 && need <= left;
+  const missed = need < 0 || need > left;
+  const want = missed ? s.tricksPay : need > 0;
   const trump = s.trump;
 
   if (s.trick.length === 0) {
@@ -220,6 +224,7 @@ export function simFrom(view: OhShtView, hands: readonly (readonly Card[])[], bi
     trickSeats: view.trick.map((p) => p.seat),
     turn: view.turn,
     trump: SUIT_INDEX[view.trump],
+    tricksPay: tricksAlwaysPay(view.rules),
     gone,
   };
 }

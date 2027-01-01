@@ -24,6 +24,8 @@ export interface HouseRule {
   readonly key: string;
   /** What the table calls it: *Wild cards*. */
   readonly label: string;
+  /** A line under its name in the menu, where the choices' own words don't say enough, or somebody is owed the credit. */
+  readonly note?: string;
   readonly choices: readonly { readonly value: RuleValue; readonly label: string }[];
   /** Choices no table offers any more. A log that names one is still played by it. */
   readonly retired?: readonly { readonly value: RuleValue; readonly label: string }[];

@@ -71,7 +71,14 @@ export class Friend {
     private readonly yours: Line,
     private readonly now: () => number = Date.now,
     private readonly rng: () => number = Math.random,
+    /** What the server is told as they go (index.ts). */
+    private readonly left?: () => void,
   ) {}
+
+  /** Gone, by their own choice or for want of a signal. */
+  get away(): boolean {
+    return this.line.down;
+  }
 
   /** Start a script afresh, whatever they were doing. Throws on a step nobody knows. */
   run(text: string): void {
@@ -245,6 +252,17 @@ export class Friend {
       case 'ghost':
       case 'sit':
         return this.move({ type: 'ghost', ghost: step.do === 'ghost' });
+      case 'take': {
+        const game = this.view && currentGame(this.view);
+        const seat = game?.seats.indexOf(null) ?? -1;
+        if (seat < 0 || game!.seats.includes(this.seat.id)) return;
+        return this.move({ type: 'take', seat });
+      }
+      case 'leave':
+        this.line.down = true;
+        this.returning = false;
+        this.left?.();
+        return;
       case 'think':
         this.think = [step.min, step.max];
         if (this.due?.own) this.due = null;

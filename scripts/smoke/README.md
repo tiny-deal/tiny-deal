@@ -54,7 +54,7 @@ running and re-run the suite quickly.
 | `labtabs` | The lab's four tabs against a stand-in status function |
 | `laydown` | Euchre's lay-down loner |
 | `log` | The log sheet and line 2 |
-| `lone` | A Table you are alone at goes back to being your own |
+| `lone` | A table is somewhere else: an invited match goes there for good, its link is the way back, and one that is gone says so |
 | `look`       | The design's material: the fonts load from this site only, the drawn suits, baize, the back's ink, the accent only on a primary action, no card index covered in a hand |
 | `ninetyNine` | Three cards set aside as a bid, a declaration round, a scored deal |
 | `nnhard` | Ninety-Nine's Hard is the engine on the beat |
@@ -85,6 +85,7 @@ running and re-run the suite quickly.
 | `shell`      | The app fits every viewport and never scrolls; the felt runs to the top and its band fits; no score column in the strip is clipped |
 | `sort` | Sort my hand: trump first, or spades first |
 | `splash` | Home: the wordmark, the games, a real match replaying behind |
+| `walk` | The demo's walk through every way in and out of a game, a part at a time, and its Back, Pause and Next |
 | `teach` | Teach me's cue band, shown at your move only |
 | `trump` | The trump chip only repeats what the table already shows |
 | `update` | The gear's About, and a newer build's dot and Refresh (needs `npm run smoke`'s stamped build) |

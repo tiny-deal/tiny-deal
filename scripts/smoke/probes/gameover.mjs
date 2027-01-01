@@ -5,7 +5,7 @@
  * room, so six names ran off the bottom of a short laptop window and of a phone just too tall to count as short. Each
  * size is tried on felt and on wood (its headline is handwritten), and with a winner whose name takes two lines.
  */
-import { BASE, quickContext, roomsServer, shot, until } from '../lib.mjs';
+import { BASE, quickContext, roomsServer, shot, until, openTable } from '../lib.mjs';
 
 const PORT = Number(process.env.SMOKE_GAMEOVER_PORT ?? 8796);
 const SIZES = [
@@ -38,9 +38,7 @@ async function atSeats(browser, check, api, game, seats) {
   const ctx = await quickContext(browser, 'laptop', { api });
   const page = await ctx.newPage();
   await page.goto(`${BASE}/${game}?rules=seats:${seats}`);
-  await page.locator('.invitecard__card').click();
-  await page.waitForURL(/\?table/, { timeout: 15_000 });
-  await page.waitForSelector('.seating__table');
+  await openTable(page);
   const code = await page.evaluate(() => sessionStorage.getItem('whimsy-whist:room'));
   await page.locator('.seating__ready').click();
   await page.waitForSelector('.table', { timeout: 20_000 });

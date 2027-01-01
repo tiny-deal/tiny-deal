@@ -36,39 +36,19 @@ export function takeRoomCode(): string | null {
   }
 }
 
-/**
- * When this tab last let the table's link out (a QR code shown, a link copied), as the number of games the table had
- * begun by then. A Table you are alone at goes back to being your own at Ready (the owner, 2026-10-26, D1 A), but not
- * if a link went out since its last game ended: someone may be on their way.
- */
+/** The table whose link this tab last let out (a QR code shown, a link copied): where a pretend friend comes (friend/index.ts). */
 const SHARED_KEY = 'whimsy-whist:shared';
-export function noteShared(code: string, games: number): void {
+export function noteShared(code: string): void {
   try {
-    sessionStorage.setItem(SHARED_KEY, `${code}:${games}`);
+    sessionStorage.setItem(SHARED_KEY, code);
   } catch {
-    // No storage: the table stays a Table, the safe way to be wrong.
+    // No storage: only a pretend friend would miss it.
   }
 }
-export function sharedSince(code: string, games: number): boolean {
+export function sharedCode(): string | null {
   try {
-    const [at, n] = (sessionStorage.getItem(SHARED_KEY) ?? '').split(':');
-    return at === code && Number(n) >= games;
+    return sessionStorage.getItem(SHARED_KEY);
   } catch {
-    return true;
+    return null;
   }
-}
-
-/** Leave the room behind: this tab's table is its own again, and the address says so. */
-export function dropRoomCode(): void {
-  try {
-    sessionStorage.removeItem(KEY);
-    sessionStorage.removeItem(SHARED_KEY);
-  } catch {
-    // Nothing kept, nothing to drop.
-  }
-  const params = new URLSearchParams(location.search);
-  params.delete('table');
-  params.delete('room');
-  const rest = params.toString();
-  history.replaceState(null, '', `${location.pathname}${rest ? `?${rest}` : ''}${location.hash}`);
 }

@@ -123,32 +123,34 @@ export default {
       const piled = await w.locator('[data-anchor^="place-"] .kit-pile__card').count();
       check('whist: the table still shows the final tricks', piled === 26, piled);
       check('whist: nothing on the felt moved for the end', JSON.stringify(await rows()) === JSON.stringify(layout), { before: layout, after: await rows() });
-      const onward = w.locator('.gameover__onward');
+      const onward = w.locator('.gameover__rematch');
       const hit = await uncovered(onward);
-      check('whist: nothing covers Move on', hit === true, hit);
-      // Next game, the bar, the clock and Home are written on the standings sheet, so the table never shows through them.
+      check('whist: nothing covers Rematch', hit === true, hit);
+      // Alone there is no clock: Rematch and the way back are written on the standings sheet, so the table never shows through them.
       const offSheet = await w.evaluate(() => {
         const paper = document.querySelector('.gameover__paper')?.getBoundingClientRect();
         if (!paper || paper.width === 0) return 'no sheet';
-        return ['.gameover__onward', '.gameover__bar', '.gameover__clock', '.gameover__home'].filter((sel) => {
+        return ['.gameover__rematch', '.gameover__back'].filter((sel) => {
           const r = document.querySelector(sel)?.getBoundingClientRect();
           return !r || r.left < paper.left - 1 || r.right > paper.right + 1 || r.top < paper.top - 1 || r.bottom > paper.bottom + 1;
         });
       });
-      check('whist: Next game, its clock and Home lie on the standings sheet', Array.isArray(offSheet) && offSheet.length === 0, offSheet);
+      check('whist: Rematch and Back to German Whist lie on the standings sheet', Array.isArray(offSheet) && offSheet.length === 0, offSheet);
       check('whist: no analysis panel while the feature is parked', (await w.locator('.panel--analysis, .tricks__row--link').count()) === 0);
       check('whist: the page is no wider than the phone', await w.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
       await shot(w, 'actions-whist-dealover');
+      await wait(w, 1500);
+      check('whist: alone, no clock hurries you', (await w.locator('.gameover__clock').count()) === 0 && (await onward.count()) === 1);
       await onward.click();
-      await w.waitForSelector('.seating__ready');
-      await w.locator('.seating__ready').click();
+      await until(w, async () => (await w.locator('.gameover').count()) === 0);
+      check('whist: Rematch goes straight to a new game, no screen between', (await w.locator('.seating__ready').count()) === 0 && (await w.locator('.table').count()) === 1);
       // Whoever won deals next (docs/flows.md): tap Deal if it's yours, or
       // give the AI dealer its own beat to deal by itself.
       const dealBtn = w.getByRole('button', { name: 'Deal', exact: true });
       await until(w, async () => (await dealBtn.count()) > 0 || (await w.locator('.hand [data-card]').count()) > 0, { tries: 40 });
       if (await dealBtn.count()) await dealBtn.click();
       const dealt = await until(w, async () => (await w.locator('.hand .card').count()) === 13, { tries: 40 });
-      check('whist: Ready deals a fresh hand', dealt, await w.locator('.hand .card').count());
+      check('whist: and it deals a fresh hand', dealt, await w.locator('.hand .card').count());
     }
     await w.context().close();
   },

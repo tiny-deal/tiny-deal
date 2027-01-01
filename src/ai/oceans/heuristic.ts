@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /**
- * Ocean’s Eleven's rule of thumb: the policy every imagined match is played out by (player.ts), and the whole of
- * Chart's thinking. Only the seat that is behind decides anything, and only this: deal another card, or concede.
+ * Ocean’s Eleven's rule of thumb: a stand-in (`standIn`) where the real player's worker can't answer, and the policy
+ * the released levels played their imagined matches out by (ordersPlayer.ts). Only the seat that is behind decides anything, and only this: deal another card, or concede.
  *
  * Cards are the game's only currency. A seat has a pack to win six hands with, so it can afford about its cards
  * left over the hands left to play, a little more since not every hand is fought; and a card is worth turning only
@@ -11,6 +11,7 @@
 import { isWild, bestFive, categoryOf, type Wild } from '../../engine/poker';
 import { HANDS_TO_WIN, bothOwe, mayConcede, other, type Action, type OceansState, type OceansView, type Seat } from '../../engine/oceans';
 import type { Card } from '../../engine/cards';
+import type { OceansAgent } from './player';
 
 /** What the rule of thumb looks at, from the seat that is behind. */
 export interface Spot {
@@ -75,3 +76,6 @@ export function policyFromView(v: OceansView, spend = 1): Action {
   if (!mayConcede(v)) return { type: 'deal' };
   return wouldDeal(spotOf(v.rows, (seat) => v.left[seat], v.score, v.seat, v.rules.wild), spend) ? { type: 'deal' } : { type: 'concede' };
 }
+
+/** Plays by the rule of thumb alone, with nothing to load: for a worker that failed, and a pretend friend. */
+export const standIn: OceansAgent = { name: 'rule', act: (view) => policyFromView(view) };

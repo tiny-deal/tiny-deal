@@ -10,7 +10,7 @@ export type OceansResponse = WorkerResponse<Action>;
 
 runGameWorker<OceansView, Algorithm, Action>({
   label: 'oceans-eleven',
-  // Every level is the shared engine at Ocean's Eleven's preset for it, thinking within the beat it is asked in (src/ai/onBeat.ts).
+  // Every level is Ocean's Eleven's one player at its preset for it (src/ai/oceans/knobs.ts).
   act: (view, difficulty, rng, budgetMs, knobs) =>
     (difficulty === 'tuned' && knobs
       ? tunedOnBeat.oceans(knobs, budgetMs)

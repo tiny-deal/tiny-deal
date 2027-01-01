@@ -4,28 +4,30 @@
  * packs swapped between the players, so the luck of the packs cancels and only the choices differ.
  *
  *   npm run oceans-arena -- hard medium 200 [from]      (200 seeds, so 400 games)
- *   npm run oceans-arena -- net:weights.json@32 hard 50   (a value-network player, 32 orders a choice; @32@hand to play each to the hand's end)
+ *   npm run oceans-arena -- hard hard@1 50                (@1: the levels as the game was released)
+ *   npm run oceans-arena -- hard?misjudges=0.1,nerve=0.02 medium@1 50   (a level with some knobs turned, src/ai/oceans/knobs.ts)
+ *   npm run oceans-arena -- hard flipper 100              (never folds until five hands up, then always does)
  */
-import { applyAction, bothOwe, newOceansGame, oceansView, other, type OceansState, type Seat } from '../engine/oceans';
+import { applyAction, bothOwe, HANDS_TO_WIN, mayConcede, newOceansGame, oceansView, other, type OceansState, type Seat } from '../engine/oceans';
 import { mulberry32 } from '../engine/rng';
 import { oceansAgentFor, type OceansAgent } from '../ai/oceans/agent';
-import { policyFromView } from '../ai/oceans/heuristic';
-import { oceansNetPlayer } from '../ai/oceans/netPlayer';
+import { standIn } from '../ai/oceans/heuristic';
+import { OCEANS } from '../ai/oceans/knobs';
 import { oceansPlayer } from '../ai/oceans/player';
-import { HARD_ROLLOUTS } from '../ai/oceans/knobs';
-import type { VNet } from '../ai/oceans/vnet';
-import { readFileSync } from 'node:fs';
+import { ordersPlayer, RELEASED } from '../ai/oceans/ordersPlayer';
 
-const rule: OceansAgent = { name: 'rule', act: (v) => policyFromView(v) };
 const AGENTS: Record<string, OceansAgent> = {
   random: oceansAgentFor('random'),
   chart: oceansAgentFor('chart'),
-  rule,
+  rule: standIn,
   easy: oceansAgentFor('easy'),
   medium: oceansAgentFor('medium'),
   hard: oceansAgentFor('hard'),
-  /** Hard to 2026-12-21: whole-game rollouts by the rule of thumb. */
-  'hard-rollouts': oceansPlayer('hard-rollouts', HARD_ROLLOUTS),
+  'easy@1': ordersPlayer('easy@1', RELEASED.easy),
+  'medium@1': ordersPlayer('medium@1', RELEASED.medium),
+  'hard@1': ordersPlayer('hard@1', RELEASED.hard),
+  /** What beat the released levels: keep drawing, and once five hands up give hands back cheaply. */
+  flipper: { name: 'flipper', act: (v) => ({ type: mayConcede(v) && v.score[v.seat] === HANDS_TO_WIN - 1 ? 'concede' : 'deal' }) },
 };
 
 /** The same game with the packs swapped between the seats (and the dealer with them). */
@@ -50,13 +52,11 @@ function play(start: OceansState, agents: readonly [OceansAgent, OceansAgent], r
 
 function main() {
   const [aName = 'hard', bName = 'medium', seedsArg = '100', fromArg = '1'] = process.argv.slice(2);
-  // A network player by its weights' file: net:<file.json>[@deals].
   const agent = (name: string): OceansAgent | undefined => {
-    if (!name.startsWith('net:')) return AGENTS[name];
-    const [file, deals = '32', reach = 'step', habits = ''] = name.slice(4).split('@');
-    const net = JSON.parse(readFileSync(file!, 'utf8')) as VNet;
-    const hard = habits === 'hard';
-    return oceansNetPlayer(name, () => net, { deals: Number(deals), slips: 0, reach: reach as 'step' | 'hand', holdsOn: hard ? 2 : 1, leans: hard });
+    const [level, knobs] = name.split('?');
+    const preset = OCEANS.presets[level as 'hard'];
+    if (!knobs || !preset) return AGENTS[name];
+    return oceansPlayer(name, { ...preset, ...Object.fromEntries(knobs.split(',').map((kv) => [kv.split('=')[0]!, JSON.parse(kv.split('=')[1]!)])) });
   };
   const A = agent(aName);
   const B = agent(bName);

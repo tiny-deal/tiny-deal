@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /**
- * What a pretend friend plays: each game's Easy, chosen on the spot. How well it plays is beside the point; that it
+ * What a pretend friend plays: each game's Easy, chosen on the spot (Ocean’s Eleven's rule of thumb). How well it plays is beside the point; that it
  * takes a person's time over it is the friend's own business (friend.ts).
  */
 import { heuristicAgent } from '../../ai/agents';
@@ -8,7 +8,7 @@ import { levelPlayer, type AnyGameAi } from '../../ai/engine/gameAi';
 import { easyAgent } from '../../ai/euchre/agent';
 import { easyHearts } from '../../ai/hearts/agent';
 import { easyNinetyNine } from '../../ai/ninetyNine/agent';
-import { easyOceans } from '../../ai/oceans/agent';
+import { standIn as standInOceans } from '../../ai/oceans/heuristic';
 import { ohShtLevel } from '../../ai/ohSht/agent';
 import { easySchnapsen } from '../../ai/schnapsen/agent';
 import { euchreView } from '../../engine/euchre';
@@ -31,7 +31,7 @@ const BRAINS: Partial<Record<GameKey, Brain>> = {
   'ninety-nine': (s, rng) => easyNinetyNine.act(ninetyNineView(s, s.turn), rng),
   'oh-sht': (s, rng) => ohShtLevel('easy').act(ohShtView(s, s.turn), rng),
   schnapsen: (s, rng) => easySchnapsen.act(schnapsenView(s, s.turn), rng),
-  'oceans-eleven': (s, rng) => (bothOwe(s.phase) ? { type: 'flip' } : easyOceans.act(oceansView(s, s.turn), rng)),
+  'oceans-eleven': (s, rng) => (bothOwe(s.phase) ? { type: 'flip' } : standInOceans.act(oceansView(s, s.turn), rng)),
 };
 
 /** A game made by `npm run new-game` brings its own AI (src/ai/<game>/index.ts), so it needs no line above. */

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { cardName } from '../../engine/cards';
-import { forbiddenBid, handSizes, type OhShtState, type OhShtTrick, type Seat } from '../../engine/ohSht';
+import { forbiddenBid, handSizes, tricksAlwaysPay, type OhShtState, type OhShtTrick, type Seat } from '../../engine/ohSht';
 import { seatText } from '../seatText';
 import { signed, type ScoreColumn, type StripParts } from '../Strip';
 import { SEAT_NAME, seatsOf, YOU } from './useOhSht';
@@ -64,7 +64,8 @@ export function ohShtPrimary(
 
   // Play
   const need = (game.bids[YOU] ?? 0) - game.tricksWon[YOU];
-  const mine = need > 0 ? `You need ${need} more.` : need === 0 ? 'You have your bid: take no more.' : `You are over by ${-need}.`;
+  const missed = need < 0 || need > game.hands[YOU].length;
+  const mine = missed && tricksAlwaysPay(game.rules) ? 'Bid missed: each trick still scores 1.' : need > 0 ? `You need ${need} more.` : need === 0 ? 'You have your bid: take no more.' : `You are over by ${-need}.`;
   if (game.trick.length > 0) {
     const led = game.trick[0]!;
     const latest = game.trick[game.trick.length - 1]!;

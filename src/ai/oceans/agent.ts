@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /**
- * Ocean’s Eleven's agents by level. Easy, Medium and Hard are the shared engine at the presets in knobs.ts (the app
- * asks onBeat.ts for them, on the beat); Random and Chart are here for the lab and old records, as in every game.
+ * Ocean’s Eleven's agents by level. Easy, Medium and Hard are one player (player.ts) at the presets in knobs.ts (the
+ * app asks onBeat.ts for them); Random and Chart are here for the lab and old records, as in every game.
  *
  *  random  deals or concedes at random, within the rules.
  *  chart   deals while its row is shorter than three cards, then concedes: no counting, no look-ahead.
@@ -17,9 +17,9 @@ export type OceansDifficulty = Level;
 
 export const OCEANS_DIFFICULTY_LABEL: Record<OceansDifficulty, string> = DIFFICULTY_LABEL;
 export const OCEANS_DIFFICULTY_BLURB: Record<OceansDifficulty, string> = {
-  easy: 'For learning the game. Plays a few imagined games out before each choice, forgets which cards are gone, and slips between close choices.',
-  medium: 'For a decent casual player. Counts what is left in both decks and plays a handful of imagined games out before each choice.',
-  hard: 'For a fun challenge. Counts every card, plays dozens of imagined orders of both decks to the end of the hand, and judges each with a network trained on its own games.',
+  easy: 'For learning the game. Judges each draw as Hard does, but often misjudges it, and forgets which cards are gone.',
+  medium: 'For a decent casual player. Counts every card, and judges each draw as Hard does, but misjudges close ones.',
+  hard: 'For a fun challenge. Counts every card, and weighs folding against every card that could come, by networks trained on its own games.',
   random: 'Deals or concedes at random.',
   chart: 'Deals until its row has three cards, then concedes.',
 };

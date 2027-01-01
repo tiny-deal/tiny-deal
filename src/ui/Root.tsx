@@ -1,22 +1,23 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { askedRules } from './dealRules';
+import { startingRules } from './dealRules';
 import { knowsRules } from '../engine/houseRules';
 import { HOUSE } from '../engine/specs';
-import { GAME_KEYS, PREVIEW_GAMES, type CastMember, type GameKey, type GameView } from '../rooms/protocol';
+import { GAME_KEYS, PREVIEW_GAMES, type GameKey, type GameView } from '../rooms/protocol';
 import { loadGame, useGameApp } from './gameRegistry';
 import { APP_CHANNEL } from '../version';
 import { DrawReveal, Seating, Watching } from './Seating';
-import { provideRooms, roomHref, rooms, savedName, soloHref } from './rooms';
-import { FRIEND } from './friend/mode';
-import { DEMO, DEMO_SAM } from './demo/mode';
+import { roomHref, rooms, savedName, soloHref } from './rooms';
+import { FRIEND, INVITED } from './friend/mode';
+import { isPretendCode } from './friend/code';
+import { DEMO, DEMO_SAM, TOUR } from './demo/mode';
 import { demoSees } from './demo/table';
-import { dropUnfinished, loadCast, saveCast, useLocalRoom } from './useLocalRoom';
-import { openRoom } from './useRoom';
-import { useRoom } from './useRoom';
+import { dropUnfinished, loadCast, useLocalRoom } from './useLocalRoom';
+import { openRoom, useRoom } from './useRoom';
 import type { RoomSeatContext } from './useRoomLink';
 import { GameOver } from './GameOver';
-import { dropRoomCode, takeRoomCode } from './roomCode';
+import { takeAsked } from './InvitePanel';
+import { takeRoomCode } from './roomCode';
 import { FEATURES } from './features';
 import { Splash } from './Splash';
 import { AT_HOME, pathHere, pathIs } from './home';
@@ -46,10 +47,11 @@ function gameFromPath(): GameKey {
 
 
 /**
- * What Home asked for on arrival (`?go=`, Splash.tsx): `play` starts afresh, any unfinished game of it dropped (the
- * owner, 2026-10-26, D3 A), and deals; `resume` picks up the unfinished one; `table` opens a real room for friends
- * to join. Read once and taken out of the address, so a reload just resumes. (`solo`, Home's first name for Play now,
- * is read as `play`.)
+ * An address that skips the game's screen (`?go=`): `play` starts afresh, any unfinished game of it dropped (the owner,
+ * 2026-10-26, D3 A), and deals; `resume` picks up the unfinished one; `table` opens a real room for friends to join.
+ * Home once sent these; now it sends you to the screen, whose buttons they are, and they are kept for the links already
+ * out there and the ones we make. Read once and taken out of the address, so a reload goes back to the hand. (`solo` is
+ * read as `play`.)
  */
 export type Go = 'play' | 'resume' | 'table' | null;
 function takeGo(game: GameKey): Go {
@@ -70,8 +72,8 @@ function takeGo(game: GameKey): Go {
 
 /**
  * Path-based routing: "/" is the splash (Splash.tsx, phase F), and every game
- * has its own path (/german-whist, /hearts, /euchre…), which opens it straight
- * away, as a link should; an unknown path is Hearts. A
+ * has its own path (/german-whist, /hearts, /euchre…), which opens its screen
+ * (Seating.tsx), or the hand this tab was in; an unknown path is Hearts. A
  * `?room=` link plays at a real table instead of a local one — every table,
  * solo included, is a room; solo's is just local to this tab and nobody
  * else can ever reach it, until an invite makes it real
@@ -161,7 +163,13 @@ function Tables() {
   useEffect(() => void loadGame(game).catch(() => {}), [game]);
   const [go, setGo] = useState(() => takeGo(game));
   // A pretend friend's table is a real one as far as anything below knows: a code, and somebody else at it.
-  const [friend, setFriend] = useState(FRIEND !== null && code === null);
+  const [friend] = useState(FRIEND !== null && FRIEND !== INVITED && code === null);
+  // One who comes when invited: this page's rooms are pretend ones from the start, and the table is your own until then.
+  const [pretend] = useState(FRIEND === INVITED && (code === null || isPretendCode(code)));
+  const [set, setSet] = useState(!pretend);
+  useEffect(() => {
+    if (!set) void import('./friend').then((m) => (m.awaitFriend(), setSet(true)));
+  }, [set]);
   useEffect(() => {
     if (!friend || code) return;
     let live = true;
@@ -170,31 +178,17 @@ function Tables() {
       live = false;
     };
   }, [friend, code, game]);
-  // A Table you are alone at, nobody on their way, goes back to being your own at Ready, in place (the owner,
-  // 2026-10-26, D1 A): the same AIs, dealt at once, and the server forgets you.
-  const goLocal = useCallback(
-    (cast: readonly CastMember[]) => {
-      saveCast(cast);
-      dropUnfinished(game);
-      dropRoomCode();
-      provideRooms(null);
-      setFriend(false);
-      setGo('play');
-      setCode(null);
-    },
-    [game],
-  );
   // An arrival's ask is acted on once: a seating after End game is a fresh table, not another deal (the owner, 2026-10-26).
   const goUsed = useCallback(() => setGo(null), []);
   // Start a Table opens a fresh one at once: your own table would resume an unfinished game first, and deal you
   // into it (the owner, 2026-10-27). That game stays where it was, under Resume.
-  if (friend && !code) return null;
+  if (!set || (friend && !code)) return null;
   if (!code && go === 'table') return <OpenTable game={game} />;
   return (
     <>
-      <TableGate code={code} game={game} go={code ? null : go} goLocal={goLocal} goUsed={goUsed} />
+      <TableGate code={code} game={game} go={code ? null : go} goUsed={goUsed} />
       {/* A demo's Sam needs no telling what to do. */}
-      {friend && DEMO_SAM === null && (
+      {(friend || pretend) && DEMO_SAM === null && !TOUR && (
         <Suspense fallback={null}>
           <FriendPanel game={game} />
         </Suspense>
@@ -239,18 +233,16 @@ function TableGate({
   code,
   game,
   go,
-  goLocal,
   goUsed,
 }: {
   code: string | null;
   game: GameKey;
   go: Go;
-  goLocal(cast: readonly CastMember[]): void;
   goUsed(): void;
 }) {
   const client = code ? rooms() : null;
   const networked = useRoom(client, code, { name: savedName() });
-  const local = useLocalRoom(code ? null : game);
+  const local = useLocalRoom(code ? null : game, undefined, go === 'resume');
   const room = code ? networked : local;
 
   const view = room.room;
@@ -303,11 +295,15 @@ function TableGate({
   }, [view?.phase, played]);
   const endReveal = useCallback(() => setReveal(null), []);
   const drawn = played && reveal === played.number ? <DrawReveal game={played} onDone={endReveal} /> : null;
-  const over = played && view?.phase === 'over' ? <GameOver room={room} game={played} /> : null;
+  // Come to a hand in progress, there is nowhere to say what was copied: not kept for a later seating either.
+  useEffect(() => {
+    if (code && opensPlaying) takeAsked();
+  }, [code, opensPlaying]);
+  const over = played && view?.phase === 'over' ? <GameOver room={room} game={played} rematch={code ? undefined : local.rematch} /> : null;
 
 
   if (code && !client) return <div className="room-wait" role="status">Rooms are not available on this copy of the game.</div>;
-  if (!played) return <Seating code={code} room={room} game={game} go={go} goLocal={goLocal} goUsed={goUsed} />;
+  if (!played) return <Seating code={code} room={room} local={code ? null : local} game={game} go={go} goUsed={goUsed} />;
   if (watch && room.logReady && room.logGame === played.number)
     return (
       <>
@@ -324,7 +320,7 @@ function TableGate({
         {over}
       </>
     );
-  if (!room.logReady || room.logGame !== played.number) return <Seating code={code} room={room} game={game} go={go} goLocal={goLocal} goUsed={goUsed} />;
+  if (!room.logReady || room.logGame !== played.number) return <Seating code={code} room={room} local={code ? null : local} game={game} go={go} goUsed={goUsed} />;
   return (
     <>
       {/* The same key as when your seat is watched, above: gone and back, it is the same table going on, unless it went on
@@ -342,7 +338,7 @@ function pickAiSeat(game: GameView, you: number | null): number | null {
   return ais.length === 0 ? null : ais[(you ?? 0) % ais.length]!;
 }
 
-/** A fresh Table for `game`, with your AIs, opened and gone to (Home's *Start a Table*). */
+/** A fresh Table for `game`, with your AIs and your house rules, opened and gone to (`?go=table`). */
 function OpenTable({ game }: { game: GameKey }) {
   const [failed, setFailed] = useState(false);
   const opened = useRef(false);
@@ -351,7 +347,7 @@ function OpenTable({ game }: { game: GameKey }) {
     opened.current = true;
     const api = rooms();
     if (!api) return setFailed(true);
-    openRoom(api, game, savedName(), undefined, undefined, loadCast() ?? undefined, askedRules(game))
+    openRoom(api, game, savedName(), undefined, undefined, loadCast() ?? undefined, startingRules(game))
       .then((room) => location.assign(roomHref(game, room)))
       .catch((err) => {
         console.error('tiny-deal: the table could not be opened', err);

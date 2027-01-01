@@ -81,6 +81,20 @@ describe('the levels', () => {
   });
 });
 
+describe('a table by the Alternate scoring', () => {
+  it('has a seat whose bid is missed go on taking tricks, where by the Standard it ducks', () => {
+    // Last to play with the ace over a trick it can also lose to. It bid 0 and has one trick already.
+    const card = (bid: number, won: number, tricksPay: boolean) =>
+      policyCard({ hands: [['AH', '2H'], ['3C'], ['4C'], ['5C'], ['6C']].map((h) => h.map((c) => toIdx(c as 'AH'))), bids: [bid, 0, 0, 0, 0], won: [won, 0, 0, 0, 0], trick: (['7H', '8H', '9H', 'TH'] as const).map(toIdx), trickSeats: [1, 2, 3, 4], turn: 0, trump: 0, tricksPay, gone: new Uint8Array(52) });
+    const [ace, two] = [toIdx('AH'), toIdx('2H')];
+    expect([card(0, 1, true), card(0, 1, false)]).toEqual([ace, two]);
+    // Short by more than is left, the same.
+    expect([card(5, 0, true), card(5, 0, false)]).toEqual([ace, two]);
+    // A bid it can still keep is kept by either.
+    expect([card(0, 0, true), card(1, 1, true), card(1, 0, true)]).toEqual([two, two, ace]);
+  });
+});
+
 describe('slips', () => {
   const rated = (values: number[]) => values.map((value, candidate) => ({ candidate, total: value, value, made: 0, shown: 0, n: 1 }));
 

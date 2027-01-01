@@ -89,6 +89,8 @@ export interface TableState {
   levelNews?: { n: number; by: number; name: string; level: Level } | null;
   /** The latest rule change, likewise. */
   ruleNews?: { n: number; by: number; key: string; value: TableRuleSet[string] } | null;
+  /** Who last changed each rule at this table, by person id: the rules the table opened with are nobody's. */
+  ruleBy?: Record<string, number>;
 }
 
 /** How many would sit at this table's next game, if it is `game`: the table's own rules speak for the game it is set for, and for no other. */

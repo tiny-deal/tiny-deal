@@ -19,7 +19,7 @@
 import { spawn } from 'node:child_process';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { BASE, VIEWS, shot, uncovered, until } from '../lib.mjs';
+import { BASE, VIEWS, shot, uncovered, until, openTable } from '../lib.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
 // One past the room probe's port, so the two never share a server.
@@ -70,10 +70,10 @@ async function browserAt(browser, view, path) {
 
 const fits = (page) => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth && document.documentElement.scrollHeight <= window.innerHeight);
 const status = (page) => page.locator('.strip__status').innerText().catch(() => '');
-/** Where the band's three doors sit: the wordmark, the game's name, the gear. */
+/** Where the band's two lasting doors sit: the wordmark and the gear (the game's name joins them at the deal). */
 const doors = (page) =>
   page.evaluate(() =>
-    ['.feltbar__home', '.feltbar__title', '.feltbar__gear'].map((sel) => {
+    ['.feltbar__home', '.feltbar__gear'].map((sel) => {
       const r = document.querySelector(sel)?.getBoundingClientRect();
       return r ? [r.left, r.top, r.height].map(Math.round).join() : `no ${sel}`;
     }),
@@ -91,23 +91,20 @@ export default {
       // on the felt during seating").
       const a = await browserAt(browser, 'short', '/euchre');
       await a.waitForSelector('.seating__ready');
-      await a.locator('.invitecard__card').click();
-      await a.waitForURL(/\?table/, { timeout: 15000 });
-      await a.waitForSelector('.seating__table');
+      check('a game with no house rules has no menu of them', (await a.locator('.seating__row--rules').count()) === 0);
+      check('and the way to invite is in reach', (await uncovered(a.locator('.seating__row--invite'))) === true);
+      await openTable(a);
       // Streamer-safe (roomCode.ts): the code leaves the address bar at once, and this tab keeps it.
       const code = await a.evaluate(() => sessionStorage.getItem('whimsy-whist:room'));
       check('the address bar never shows the room’s code', !a.url().includes(code ?? '-'), a.url());
       // The code is behind the table's door (docs/design.md: two doors), not in the band, and hidden until tapped.
-      await a.locator('.feltbar__title').click();
+      await a.locator('.feltbar__home').click();
       check('the room’s code is hidden behind the table’s door', !(await a.locator('.tablesheet__head').innerText()).includes(code));
       await a.locator('.tablesheet__reveal').click();
       check('until tapped', (await a.locator('.tablesheet__head').innerText()).includes(code));
       await a.reload();
       await a.waitForSelector('.seating__table');
       check('a reload comes back to the same table', (await a.evaluate(() => sessionStorage.getItem('whimsy-whist:room'))) === code && a.url().includes('?table'), a.url());
-      await a.locator('.feltbar__title').click();
-      check('and that door stays lit while it is open', (await a.locator('.feltbar__title.feltbar__door--open').count()) === 1);
-      await a.keyboard.press('Escape');
       await a.locator('#seat-name').fill('Host');
       await a.locator('#seat-name').press('Enter');
 
@@ -120,13 +117,13 @@ export default {
       await b.locator('#seat-name').press('Enter');
       check('the name is edited in place, on your own seat', (await b.locator('.seat-s--you #seat-name').count()) === 1);
       check('the host sees Miriam at her seat', await until(a, async () => (await a.locator('.seat-s__name').allInnerTexts()).includes('Miriam'), { tries: 60 }));
-      check('the invite is on everyone’s felt', (await b.locator('.invite__copy').count()) === 1 && (await uncovered(b.locator('.invite__copy'))) === true);
+      check('the invite is on everyone’s felt', (await uncovered(b.locator('.seating__row--invite'))) === true);
 
       // --- Sam arrives by the API alone, and keeps being seen.
       const sam = await api('POST', `/rooms/${code}/join`, { name: 'Sam' });
       keepAlive = setInterval(() => void fetch(`${API}/rooms/${code}?token=${sam.token}`).catch(() => {}), 4000);
-      // A table is for one game (the owner, 2026-10-25): the door says it; the middle holds the invite, face down.
-      check('the door names the table’s game: Euchre', (await b.locator('.door__game').innerText()) === 'Euchre');
+      // A table is for one game (the owner, 2026-10-25): its screen says it, large.
+      check('the screen names the table’s game: Euchre', (await b.locator('.seating__title').innerText()) === 'Euchre');
       check('no game to vote for at seating', (await b.locator('.seating .games__tile').count()) === 0);
       // The top row is one row, at the table and in a game: the doors don't move when the cards are dealt.
       const seatedDoors = await doors(b);
@@ -136,19 +133,29 @@ export default {
       check('its sheet closes again', await until(b, async () => (await b.locator('.tablesheet__home:visible').count()) === 0));
       // The QR code (the owner, 2026-10-26): a card turned up only on a tap, since a code on screen is a room anyone
       // watching could join (streamer-safe, roomCode.ts).
-      check('the invite card is face down until tapped', (await b.locator('.invitecard__qr').count()) === 0);
+      check('no code is on screen unasked', (await b.locator('.invite__qr').count()) === 0);
       check('an invite says whose table, the game and how many are here', await until(b, async () => /^You’re at Host’s table · Euchre · 3 here$/.test(await b.locator('.seating__invited').innerText()), { tries: 60 }), await b.locator('.seating__invited').innerText());
-      await b.locator('.invitecard__card').click();
-      check('tapped, it shows the invite link as a QR code', await until(b, async () => (await b.locator('.invitecard__qr').count()) === 1, { tries: 20 }));
+      await b.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+      await b.locator('.seating__row--invite').click();
+      check('Invite friends shows no code either, only the two ways', (await b.locator('.invite__qr').count()) === 0 && (await b.locator('.invite__copy').count()) === 1 && (await b.locator('.invite__show').count()) === 1);
+      await b.locator('.invite__copy').click();
+      check('Copy link puts it on the clipboard', await until(b, async () => /Link copied/.test(await b.locator('.invite__copy').innerText()), { tries: 20 }));
+      check('and never on the screen', (await b.locator('.invite__qr').count()) === 0 && !(await b.locator('body').innerText()).includes(code));
+      check('the link itself', (await b.evaluate(() => navigator.clipboard.readText())).endsWith(`/euchre?room=${code}`));
+      await b.locator('.invite__show').click();
+      check('Show QR code, a tap of its own, shows it', await until(b, async () => (await b.locator('.invite__qr').count()) === 1, { tries: 20 }));
+      const tilt = await b.locator('.invite__card').evaluate((el) => getComputedStyle(el).transform + getComputedStyle(el).rotate);
+      check('and it lies straight', tilt === 'nonenone', tilt);
       await shot(b, 'seating-phone-qr');
-      await b.locator('.invitecard__card').click();
-      check('and a tap turns it down again', (await b.locator('.invitecard__qr').count()) === 0);
+      check('the way out says Back to Table', (await b.locator('.sheet__head .btn').innerText()) === 'Back to Table');
+      await b.locator('.sheet__head .btn').click();
+      await b.waitForSelector('.invite', { state: 'detached' });
       await shot(b, 'seating-phone-guest');
 
       // --- The shuffle, from the middle of the table.
-      check('the shuffle is in the middle of the table', (await b.locator('.seating__middle .seating__shuffle').count()) === 1);
+      check('the shuffle is in the middle of the table', (await b.locator('.seating__middle .seating__row--shuffle').count()) === 1);
 
-      await b.locator('.seating__shuffle').click();
+      await b.locator('.seating__row--shuffle').click();
 
       // --- Watching instead, and sitting back down.
       await b.locator('.seating__ghost').click();

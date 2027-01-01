@@ -33,6 +33,17 @@ describe('what a demo’s address asks for', () => {
   });
 });
 
+describe('the walk', () => {
+  it('starts at the part asked for, and is remembered where it had got to', () => {
+    expect(ask('demo=tour', 'hearts')).toMatchObject({ only: 'hearts', tour: { part: 0, step: 0 } });
+    expect(ask('demo=tour&part=3')).toMatchObject({ only: null, tour: { part: 2, step: 0 } });
+    for (const odd of ['0', 'x', '-2', '1.5']) expect(ask(`demo=tour&part=${odd}`)!.tour!.part).toBe(0);
+    const d = { ...ask('demo=tour')!, tour: { part: 2, step: 4, n: 7 } };
+    expect(rememberedDemo(JSON.stringify(d))).toEqual(d);
+    expect(rememberedDemo(JSON.stringify({ ...d, tour: { list: 'tour', step: 1 } }))!.tour).toBeUndefined();
+  });
+});
+
 describe('the round', () => {
   it('plays every game, then every game again, each once with Sam and once without', () => {
     const laps = run(ask('demo')!, GAME_KEYS.length * 2);

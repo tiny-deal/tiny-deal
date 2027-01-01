@@ -19,6 +19,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { RoomsHttpError, type OpenSeeded, type RoomsClient } from '../rooms/client';
 import type { Algorithm, CastMember, GameKey, LoggedAction, RoomView, TableMove, TableRuleSet } from '../rooms/protocol';
 import { canonical, keepRoom, mergeLog, onTheClock, pollDelay, roundDelay, POLL_FAST_MS, POLL_SLOW_MS, wasAway } from '../rooms/sync';
+import { isPretendCode } from './friend/code';
 import { statsId, usePrivacy } from './privacy';
 
 /** What this browser holds for a table it sits at. The token is shown once, so it lives here. */
@@ -29,11 +30,13 @@ export interface RoomSeat {
   name: string;
 }
 
+/** Where a table's ticket is kept: a pretend one's, in the tab the table is in. */
+const seats = (room: string): Storage => (isPretendCode(room) ? sessionStorage : localStorage);
 const seatKey = (room: string) => `whimsy-whist.room.${room}`;
 
 export function savedSeat(room: string): RoomSeat | null {
   try {
-    const raw = localStorage.getItem(seatKey(room));
+    const raw = seats(room).getItem(seatKey(room));
     if (!raw) return null;
     const s = JSON.parse(raw) as Partial<RoomSeat>;
     if (s.room !== room || typeof s.you !== 'number' || typeof s.token !== 'string') return null;
@@ -45,7 +48,7 @@ export function savedSeat(room: string): RoomSeat | null {
 
 function saveSeat(s: RoomSeat): void {
   try {
-    localStorage.setItem(seatKey(s.room), JSON.stringify(s));
+    seats(s.room).setItem(seatKey(s.room), JSON.stringify(s));
   } catch {
     // Private mode: the seat still works for this tab, it just won't survive a reload.
   }
@@ -127,7 +130,9 @@ export interface RoomController {
 /** What this browser says when it cannot reach the table: anything the server did not itself answer. */
 export const OFFLINE = 'You’re offline. Trying again…';
 /** What it says when there is no table any more. */
-export const GONE = 'This room has ended, or never existed.';
+export const GONE = 'This table has packed up.';
+/** The same, to somebody who has just come to it by its link. */
+export const PACKED_UP = 'This table has packed up. A table goes when it has been quiet for a few hours.';
 
 const explain = (err: unknown) => (err instanceof RoomsHttpError ? err.message : OFFLINE);
 

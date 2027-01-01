@@ -686,9 +686,42 @@
   text-align: center;
 }
 
-/* Seating's strip: the same three lines, with no log behind them. */
+/* A strip between games, with no log behind it: as tall as a game's, so the felt over it is one size throughout. */
 .strip--still {
+  height: calc(5.5rem + var(--inset-bottom));
+  padding: 6px 12px calc(4px + var(--inset-bottom));
+  row-gap: 1px;
   cursor: default;
+}
+.strip--still .strip__score {
+  font: var(--type-title);
+}
+.strip--still .strip__status {
+  font: 500 0.8125rem/1rem var(--font);
+  height: 2rem;
+}
+/* Alone nobody is waited on: two lines, in the middle of it. */
+.strip--still .strip__status:empty {
+  height: 0;
+}
+@media (min-width: 900px) and (min-aspect-ratio: 5/4) {
+  .strip--still {
+    height: 10rem;
+    padding: 1rem 0.875rem 0.5rem;
+  }
+  .strip--still :is(.strip__meta, .strip__status) {
+    white-space: normal;
+  }
+}
+/* A game waiting to be resumed: its scoreboard as it will be, with nothing to open. */
+.strip--paused {
+  cursor: default;
+}
+.strip.strip--paused:not(.strip--still)::after {
+  content: none;
+}
+.strip.strip--paused:not(.strip--still) .strip__meta {
+  grid-column: 1 / -1;
 }
 .strip--still:hover {
   background: var(--strip);

@@ -9,6 +9,8 @@ import type { GameKey } from '../rooms/protocol';
 import { gameHref, GAMES } from './gameList';
 import { openRoom, type RoomController } from './useRoom';
 import { noteShared } from './roomCode';
+import { rulesDrawn } from './dealRules';
+import { moveOut } from './useLocalRoom';
 
 /**
  * Where the rooms API lives: fixed at build time, or set on the page by the
@@ -72,8 +74,7 @@ export function saveName(name: string): void {
  * it creates a real room seeded with the local game so far — its exact seed
  * and dealer, and its log — so whoever follows the link watches the hand in
  * progress as a Ghost. Either way, the caller navigates there once the link
- * has been shared; this tab's local room is simply left behind, since the
- * real room is now the source of truth.
+ * has been shared, and the match is that table's from then on (`afterShare`, below).
  */
 export async function promoteToRoom(local: RoomController, game: GameKey): Promise<string> {
   const api = rooms();
@@ -84,8 +85,9 @@ export async function promoteToRoom(local: RoomController, game: GameKey): Promi
   const cast = view?.cast;
   const code =
     played && !played.over
-      ? await openRoom(api, game, savedName(), played.seed, { dealer: played.dealer, actions: [...local.log] }, cast, view?.rules)
+      ? await openRoom(api, game, savedName(), played.seed, { dealer: played.dealer, actions: [...local.log] }, cast, rulesDrawn(played))
       : await openRoom(api, game, savedName(), undefined, undefined, cast, view?.rules);
+  noteShared(code);
   return roomHref(game, code);
 }
 
@@ -94,17 +96,25 @@ export async function promoteToRoom(local: RoomController, game: GameKey): Promi
  *  a real one first, then follows the link there (docs/plans/02-unify.md). */
 export interface InviteActions {
   getUrl(): Promise<string>;
-  afterShare(url: string): void;
+  afterShare(url: string, /** Milliseconds to stay and be read first. */ after?: number): void;
 }
 
 export function inviteActions(code: string | null, room: RoomController, game: GameKey): InviteActions {
   if (code)
     return {
       getUrl: async () => {
-        noteShared(code, room.room?.games.length ?? 0);
+        noteShared(code);
         return roomHref(game, code);
       },
       afterShare: () => {},
     };
-  return { getUrl: () => promoteToRoom(room, game), afterShare: (url) => location.assign(url) };
+  return {
+    getUrl: () => promoteToRoom(room, game),
+    afterShare: (url, after = 0) => {
+      // One way only (ADR 0023): a match taken to a table is that table's from here, and no longer yours to resume.
+      const latest = room.room?.games.at(-1);
+      if (latest && !latest.over) moveOut(game);
+      window.setTimeout(() => location.assign(url), after);
+    },
+  };
 }

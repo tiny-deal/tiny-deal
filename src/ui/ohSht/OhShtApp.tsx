@@ -32,7 +32,7 @@ export function OhShtApp({ net }: { net: RoomSeatContext }) {
 /** The reference match at the step after the address's `#` (docs/plans/21-reference-matches.md). */
 function OhShtReplay({ net }: { net: RoomSeatContext }) {
   const step = useStageStep();
-  const scene = useMemo(() => ohShtReplay(step, stageParam('names') === 'long'), [step]);
+  const scene = useMemo(() => ohShtReplay(step, stageParam('names') === 'long', stageParam('scoring') === 'glassman' ? 'glassman' : undefined), [step]);
   return <OhShtStaged key={step} net={net} scene={scene} />;
 }
 
