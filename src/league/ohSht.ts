@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /**
- * Oh Sh*t in the league (docs/plans/20-oh-sht.md): a game is a whole **match**, the ten hands of the owner's
- * house rules (docs/rules-oh-sht.md). Five individual seats: a duplicate set plays the same deals in ten seatings
+ * Oh Sh*t in the league (docs/plans/20-oh-sht.md): a game is a whole **match**, the eight hands a table of
+ * five plays by today's rules, three cards up to ten (docs/rules-oh-sht.md). Five individual seats: a duplicate set plays the same deals in ten seatings
  * (play.ts), A alone against four Bs in each seat, then B alone against four As in each, so every agent holds every
  * hand from every seat. An agent's result is its seats' share of the match won (a tie at the top is shared), and its
  * margin its seats' mean total less the others' mean. The first Dealer is drawn by the seed.
  */
-import { applyAction, newOhShtGame, ohShtView, type Action, type OhShtState, type OhShtView, type Seat } from '../engine/ohSht';
+import { applyAction, newOhShtGame, OH_SHT_NOW, ohShtView, type Action, type OhShtState, type OhShtView, type Seat } from '../engine/ohSht';
 import { ohShtAgentFor, type OhShtAgent } from '../ai/ohSht/agent';
 import { OH_SHT } from '../ai/ohSht/knobs';
 import { ohShtPlayer } from '../ai/ohSht/player';
@@ -26,7 +26,7 @@ export function ohShtResult(score: readonly number[]): { points: number[]; margi
 export const ohShtGame: LeagueGame<OhShtState, OhShtView, Action> = {
   key: 'oh-sht',
   seats: 5,
-  deal: (seed) => newOhShtGame(seed, (seed % 5) as Seat),
+  deal: (seed) => newOhShtGame(seed, (seed % 5) as Seat, OH_SHT_NOW),
   turn: (s) => s.turn,
   over: (s) => s.phase === 'over',
   view: (s, seat) => ohShtView(s, seat as Seat),

@@ -11,7 +11,7 @@ function heading(s: OhShtState, at: number): LogEvent[] {
   const deals: Part[] = [`Hand ${s.handIndex + 1}`, ' · ', { seat: s.dealer }, verb(s.dealer, ' deal ', ' deals '), plural(s.size, 'card')];
   return [
     // Trump is turned once the deal has landed: line 2 says only the deal while it is dealt.
-    { kind: 'hand', at, hand: s.handIndex, parts: [...deals, ' · ', { suit: suitOf(s.trumpCard) }, ' trump'], brief: deals },
+    { kind: 'hand', at, hand: s.handIndex, parts: [...deals, ' · ', ...(s.trumpCard ? [{ suit: suitOf(s.trumpCard) }, ' trump'] : ['no trump'])], brief: deals },
     { kind: 'phase', at, hand: s.handIndex, name: 'Bidding' },
   ];
 }

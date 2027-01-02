@@ -77,9 +77,9 @@ export const GAME_UI: Record<GameKey, GameUi> = {
   'oh-sht': {
     app: () => import('./ohSht/OhShtApp').then((m) => m.OhShtApp),
     knobs: OH_SHT,
-    // Its hands grow from one card, and a hand of one or two is hardly a hand: joined as the sixth hand, of six
-    // cards, is dealt (action 104).
-    backdrop: { ...OH_SHT_REFERENCE, from: 104 },
+    // Its hands grow from three cards, and a hand of three is hardly a hand: joined as the fourth hand, of six
+    // cards, is dealt (action 78).
+    backdrop: { ...OH_SHT_REFERENCE, from: 78 },
   },
   schnapsen: {
     app: () => import('./schnapsen/SchnapsenApp').then((m) => m.SchnapsenApp),

@@ -20,31 +20,31 @@ and their rules.
 rules*, below); five unless it says otherwise. A standard 52-card pack; in each suit the cards rank
 A K Q J 10 9 8 7 6 5 4 3 2, aces high.
 
-## The hands: one card up to ten
+## The hands: from three cards up
 
-**[house rule]** The first hand is one card each, then one more each hand up
-to ten:
+**[house rule]** The first hand is three cards each, then one more each hand
+until the pack can deal no more evenly (the owner, 2027-01-01):
 
-1, 2, 3, 4, 5, 6, 7, 8, 9, 10
+| Players | Hands | How many |
+|---|---|---|
+| 4 | 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13 | eleven |
+| 5 | 3, 4, 5, 6, 7, 8, 9, 10 | eight |
+| 6 | 3, 4, 5, 6, 7, 8 | six |
 
-Ten hands, with four or five at the table. With six, ten cards each is more than the pack
-holds, so the hands go one up to eight, **eight hands**.
-
-The owner, 2026-10-24, after a week of play: *"19 hands is too
-long. I think we go from 1 to 10 upward only to keep games a reasonable length
-but where the later hands still have meaningful decisions to make and affect
-the game outcome."* Until then it was ten down to one and back up to ten,
-nineteen hands (2026-10-18). The sequence is one table in the engine, changed
-in one place.
+The sequence is one function in the engine (`handSizes`), and version 2 of the
+game's rules. Version 1 went from one card up to ten, or eight with six
+playing (2026-10-24), and a game begun by it is finished by it. Before that it
+was ten down to one and back up, nineteen hands (2026-10-18): *"too long"*.
 
 ## The deal and trump
 
 The deal passes to the left each hand. The Dealer deals the hand's cards one
 at a time. **[house rule]** Trump is *"the first card on top of the deck
 after the hands are dealt out"*: it is turned face up on the rest of the
-pack, and its suit is trump for the hand. The biggest deal is five hands of ten
-(fifty cards) or six of eight (forty-eight), so there is always a card to
-turn, and every hand has a trump suit.
+pack, and its suit is trump for the hand. Five hands of ten (fifty cards) and six of eight (forty-eight) still
+leave a card to turn. Four hands of thirteen are the whole pack: nothing is
+left to turn, so **the last hand with four playing has no trump**, and the
+highest card of the suit led wins every trick.
 
 ## Bidding
 
@@ -103,7 +103,7 @@ which he calls Oh Hell (the owner, 2027-01-01; he also writes about it in
 
 - Every trick taken scores **1**, whether or not the bid is made.
 - A made bid of one or more scores **10** more.
-- A made zero scores **5 plus the cards dealt each** that hand: 6 in the first
+- A made zero scores **5 plus the cards dealt each** that hand: 8 in the first
   hand, 15 in a hand of ten.
 
 So in a hand of eight, a made four scores 14, a bid of one that took two scores
@@ -112,16 +112,17 @@ examples gives 2 points to a bid of two that took one; its rule says 1, and the
 rule is what is played.)
 
 Two things change at the table. A zero is worth less than the Standard 10 in
-hands of one to four cards, the same in the hand of five, and more after it.
+hands of three and four cards, the same in the hand of five, and more after it.
 And a missed bid still has something to play for: every trick left is a point,
 and the AIs go on taking them.
 
-The draft counts a zero by the *round*. Here the hands go one card up to ten,
-so the round's number and the cards dealt are the same.
+The draft counts a zero by the *round*, in a game whose first hand is one
+card, so its round's number and its cards dealt are the same. Here the first
+hand is three cards, and it is the cards dealt that count.
 
 ## Not played here
 
-Simultaneous bidding, no-trump hands, a fixed trump suit (Brad Wilson's version
+Simultaneous bidding, no-trump hands by choice, a fixed trump suit (Brad Wilson's version
 has spades always trump), the one-card hand held to the forehead, jokers,
 any other scoring system, and three players or seven. Table rules are where any
 of these would come back.

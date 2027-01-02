@@ -191,7 +191,7 @@ export default {
         check(`${where}: no trick slot sits on a side seat`, m.slotSeatOverlaps.length === 0, m.slotSeatOverlaps);
         check(`${where}: no score column is clipped`, m.score && !m.score.clipped, m.score);
         // Oh Sh*t and Knockout Whist are so many hands of so many cards, not a race to a score.
-        const target = game === 'ohSht' ? /^\d+ cards? \d+\/10$/ : game === 'knockoutWhist' ? /^\d cards? \d\/7$/ : /^to \d+$/;
+        const target = game === 'ohSht' ? /^\d+ cards? \d+\/8$/ : game === 'knockoutWhist' ? /^\d cards? \d\/7$/ : /^to \d+$/;
         check(`${where}: the target is in the scoreboard, the columns centred, a grab handle on top`, m.board && target.test(m.board.target) && Math.abs(m.board.offCentre) <= 2 && !m.board.overlaps && m.board.grab, m.board);
         check(`${where}: meta line not clipped`, m.meta && !m.meta.clipped, m.meta);
         check(`${where}: the strip shows two lines; its status is a screen reader's`, m.status && m.status.text.length > 0 && m.statusSeen === false, m);

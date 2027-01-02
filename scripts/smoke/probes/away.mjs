@@ -98,8 +98,8 @@ export default {
     await Promise.all(
       [
         { name: 'hearts, mid-hand', path: '/hearts?friend=quick', enough: moves(18) },
-        // Its hands are short: away for a deal or two.
-        { name: 'oh sh*t, hands later', path: '/oh-sht?friend=quick', enough: (was, is) => is.hand >= was.hand + 2 && is.phase === 'play' && is.cards > 0 },
+        // Its first hands are short: away past the end of one, and the next deal.
+        { name: 'oh sh*t, hands later', path: '/oh-sht?friend=quick', enough: (was, is) => is.hand > was.hand && is.phase === 'play' && is.cards > 0 },
         { name: 'the demo', path: '/euchre?demo&friend=quick', enough: moves(12) },
       ].map((t) => away(browser, check, t).catch((e) => check(`${t.name}: threw`, false, String(e).split('\n').slice(0, 2).join(' ')))),
     );

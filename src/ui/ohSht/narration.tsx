@@ -93,5 +93,5 @@ export function ohShtStrip(game: OhShtState): StripParts {
   // Under each total, not beside it: five columns of a three-digit total and its +20 are wider than a phone's strip
   // (the Max Clutter board, 2026-10-20). Given on every column all game, so the strip never changes height.
   const columns: ScoreColumn[] = seatsOf(game).map((s) => ({ name: name(s), total: game.score[s], under: last ? signed(last.seats[s].points) : '', me: s === YOU }));
-  return { columns, target: [plural(game.size, 'card'), `${game.handIndex + 1}/${handSizes(game.rules.seats).length}`] };
+  return { columns, target: [plural(game.size, 'card'), `${game.handIndex + 1}/${handSizes(game.rules).length}`] };
 }

@@ -9,7 +9,8 @@
  *
  * Two things here are Oh Sh*t's own:
  *
- * - **The turned card is set aside.** After the deal the Dealer turns the pack's top card, and its suit is trump for
+ * - **The turned card is set aside.** (Four hands of thirteen take the whole pack: nothing is turned, nothing lies
+ *   aside, and the chip there says *No trump*.) After the deal the Dealer turns the pack's top card, and its suit is trump for
  *   the hand: it lies face up on what is left of the pack, on the Dealer's strip, while everyone bids, the trump
  *   chip across the strip's foot. Once the last bid is said the pack tucks away, small, against the Dealer's hand,
  *   so it is plainly not in play (the owner, 2026-10-19); the chip stays. The engine knows trump the moment the hand
@@ -19,9 +20,9 @@
  *   forbidden one is shown, faded, and refused. A seat's bid chip carries its tricks over its bid once it
  *   has won one (NN's convention, *1 / 2*), and its result at the hand's end (*Made 2*).
  */
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type CSSProperties } from 'react';
 import { displaySorted, type Card } from '../../engine/cards';
-import { trumpOf, type Seat } from '../../engine/ohSht';
+import { handSizes, trumpOf, type Seat } from '../../engine/ohSht';
 import { CardView } from '../CardView';
 import { useTrumpFirst } from '../handSort';
 import { bidChip } from '../kit/bidChip';
@@ -53,6 +54,10 @@ export function OhShtTable({ c, confirm }: Props) {
    * card is turned (the owner, 2026-10-24: out of the columns, small, the trump chip beside it).
    */
   const [packAt, setPackAt] = useState<'dealer' | 'moving' | 'aside'>('aside');
+  /** What the deal leaves in the pack: none when four are dealt thirteen. */
+  const left = DECK - game.rules.seats * game.size;
+  /** The most cards a hand of this game has: your fan keeps one size of card for it all game (rule 1). */
+  const most = handSizes(game.rules).at(-1)!;
   const t = useTrickTable({ c, confirm, names: SEAT_NAME, hand });
   // At the hand's end its cards, the pack and the turned card gather into the next Dealer's pack.
   const { motion, hidden, gathered, dealer, handover, waitingOn: waiting } = t;
@@ -97,9 +102,9 @@ export function OhShtTable({ c, confirm }: Props) {
             setTurned('turning');
             window.setTimeout(() => setTurned('up'), TRUMP_TURN_MS);
           };
-          if (!from || !to) return turn();
+          if (!from || !to || left === 0) return turn();
           setPackAt('moving');
-          void motion.fly({ card: 'back', pack: DECK - game.rules.seats * game.size, from, to, fromElev: 'flat', kind: 'gather', seed: seq + 99 }).then(turn);
+          void motion.fly({ card: 'back', pack: left, from, to, fromElev: 'flat', kind: 'gather', seed: seq + 99 }).then(turn);
         },
       };
     },
@@ -143,7 +148,7 @@ export function OhShtTable({ c, confirm }: Props) {
     if (undealt || game.dealer !== seat || packAt === 'aside' || toDeal !== null) return null;
     return (
       <div className="kit5__deck" data-packed="dealer">
-        <Pack count={DECK - (thrown ?? game.rules.seats * game.size)} anchor={packAt === 'dealer' ? 'pack' : undefined} hidden={packAt === 'moving'} />
+        <Pack count={thrown === null ? left : DECK - thrown} anchor={packAt === 'dealer' ? 'pack' : undefined} hidden={packAt === 'moving'} />
       </div>
     );
   };
@@ -155,10 +160,10 @@ export function OhShtTable({ c, confirm }: Props) {
     const shown = !undealt && packAt !== 'dealer' && !(toDeal !== null && gathered);
     return (
       <div className="kit5__aside" data-anchor="aside">
-        {shown && (
+        {shown && left > 0 && (
           <div className="kit5__deck kit5__deck--aside" style={packAt === 'moving' ? { visibility: 'hidden' } : undefined}>
-            <Pack count={DECK - (thrown ?? game.rules.seats * game.size)} anchor={toDeal === null && packAt === 'aside' ? 'pack' : undefined}>
-              {turned !== 'down' && (
+            <Pack count={thrown === null ? left : DECK - thrown} anchor={toDeal === null && packAt === 'aside' ? 'pack' : undefined}>
+              {turned !== 'down' && game.trumpCard && (
                 <div className="stock__faceup kit-lying" data-card={game.trumpCard}>
                   <CardView card={game.trumpCard} size="table" arriveDelay={turned === 'turning' ? 0 : undefined} />
                 </div>
@@ -168,7 +173,7 @@ export function OhShtTable({ c, confirm }: Props) {
         )}
         {shown && packAt === 'aside' && turned !== 'down' && (
           <span className="kit5__trump" data-anchor="trump">
-            <TrumpChip suit={trump} word="Trump" />
+            <TrumpChip suit={trump} word={trump ? 'Trump' : 'No trump'} />
           </span>
         )}
       </div>
@@ -196,7 +201,7 @@ export function OhShtTable({ c, confirm }: Props) {
       name={SEAT_NAME[seat]}
       waiting={waiting(seat)}
       dealer={dealer === seat}
-      // Reserved for ten.
+      // Reserved for the last hand's, the most there are.
       backs={t.backFan(seat, { plain: 'kit5__backs' }, 2)}
       strip={wonPile(seat)}
     >
@@ -208,7 +213,7 @@ export function OhShtTable({ c, confirm }: Props) {
     // Numbers in order, 0 to the hand's size. The Dealer's forbidden one is there, faded like any number you can't bid, and refused.
     const all = Array.from({ length: game.size + 1 }, (_, n) => n);
     return (
-      <div className="osbids" role="group" aria-label="Your bid">
+      <div className={`osbids ${all.length > 11 ? 'osbids--many' : ''}`} style={{ '--half': Math.ceil(all.length / 2) } as CSSProperties} role="group" aria-label="Your bid">
         {all.map((n) => {
           const no = n === c.forbidden;
           return (
@@ -257,7 +262,7 @@ export function OhShtTable({ c, confirm }: Props) {
       you={
         <>
           {t.seatName(YOU)}
-          {t.yourHand({ className: 'hand oshand' })}
+          {t.yourHand({ className: 'hand oshand', style: { '--most': most } as CSSProperties })}
         </>
       }
     />

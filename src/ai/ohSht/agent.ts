@@ -6,7 +6,7 @@
 import { legalBidsFromView, legalCardsFromView, type Action, type OhShtView } from '../../engine/ohSht';
 import type { Rng } from '../../engine/rng';
 import type { Level } from '../types';
-import { countBid, policyCard, simFrom, toCard } from './heuristic';
+import { countBid, ownTricks, policyCard, simFrom, toCard } from './heuristic';
 import { OH_SHT, type OhShtKnobs } from './knobs';
 import { ohShtPlayer, type OhShtAgent } from './player';
 
@@ -43,7 +43,7 @@ export const randomOhSht: OhShtAgent = {
 export const chartOhSht: OhShtAgent = {
   name: 'chart',
   act(view: OhShtView, _rng: Rng): Action {
-    if (view.phase === 'bid') return { type: 'bid', bid: countBid(view.hand, view.trump, view.size, view.bids, view.seat, view.dealer) };
+    if (view.phase === 'bid') return { type: 'bid', bid: countBid(view.hand, view.trump, view.size, view.bids, view.seat, view.dealer, ownTricks) };
     if (view.phase === 'play') {
       const hands: (typeof view.hand)[] = view.handSizes.map(() => []);
       hands[view.seat] = view.hand;

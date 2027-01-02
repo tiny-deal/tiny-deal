@@ -1,12 +1,16 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { describe, expect, it } from 'vitest';
 import { FULL_DECK } from '../../engine/cards';
-import { forbiddenBid, handSizes, OH_SHT_RULES, replayOhSht, seatsAt, type Seat } from '../../engine/ohSht';
+import { forbiddenBid, handSizes, OH_SHT_NOW, replayOhSht, seatsAt, type Seat } from '../../engine/ohSht';
 import { dealerAtStart } from '../../engine/spec';
 import { OH_SHT_REFERENCE, OH_SHT_SCENES, ohShtReplay, ohShtScene } from './stage';
 
 describe.each([4, 5, 6])('Oh Sh*t’s constructed scenes (the Max Clutter board), %i at the table', (n) => {
-  const last = handSizes(n).length;
+  const sizes = handSizes({ ...OH_SHT_NOW, seats: n });
+  const last = sizes.length;
+  const most = sizes[last - 1]!;
+  /** Four hands of thirteen leave no card for your place in the trick, so yours comes out of your hand. */
+  const mine = most * n === 52 ? most - 1 : most;
   const at = (name: string) => ohShtScene(name, n)!;
   it('builds every scene it names, and no other', () => {
     for (const name of OH_SHT_SCENES) expect(at(name)).not.toBeNull();
@@ -17,7 +21,7 @@ describe.each([4, 5, 6])('Oh Sh*t’s constructed scenes (the Max Clutter board)
     for (const name of OH_SHT_SCENES) {
       const { game } = at(name);
       const firstDealer = dealerAtStart(game.dealer, game.handIndex, n);
-      const replayed = replayOhSht(game.seed, firstDealer as Seat, game.actions, { ...OH_SHT_RULES, seats: n });
+      const replayed = replayOhSht(game.seed, firstDealer as Seat, game.actions, { ...OH_SHT_NOW, seats: n });
       expect(replayed.score).toEqual(game.score);
       expect(replayed.results).toEqual(game.results);
       expect(replayed.bids).toEqual(game.bids);
@@ -27,20 +31,20 @@ describe.each([4, 5, 6])('Oh Sh*t’s constructed scenes (the Max Clutter board)
   it('clutter: every hand full, all but one of its tricks in every strip, a card from each in the pile, yours on top', () => {
     const { game, shownTrick } = at('clutter');
     expect(game.handIndex).toBe(last - 1);
-    expect(game.hands.map((h) => h.length)).toEqual(seatsAt(n).map(() => last));
-    expect(game.bids).toEqual(seatsAt(n).map(() => last));
+    expect(game.hands.map((h) => h.length)).toEqual(seatsAt(n).map((s) => (s === 0 ? mine : most)));
+    expect(game.bids).toEqual(seatsAt(n).map(() => most));
     expect(shownTrick!.plays.map((p) => p.seat)).toEqual([...seatsAt(n).slice(1), 0]);
     for (const seat of seatsAt(n)) {
       const pile = game.tricks.filter((t) => t.winner === seat).flatMap((t) => t.plays.map((p) => p.card));
-      expect(pile).toHaveLength((last - 1) * n);
-      expect(new Set(pile).size).toBe((last - 1) * n);
+      expect(pile).toHaveLength((most - 1) * n);
+      expect(new Set(pile).size).toBe((most - 1) * n);
       expect(pile.some((c) => shownTrick!.plays.some((p) => p.card === c))).toBe(false);
     }
   });
 
   it('clutter: no card shows face up twice (your hand, the pile and the turned card)', () => {
     const { game, shownTrick } = at('clutter');
-    const faceUp = [...game.hands[0], ...shownTrick!.plays.map((p) => p.card), game.trumpCard];
+    const faceUp = [...game.hands[0], ...shownTrick!.plays.map((p) => p.card), ...(game.trumpCard ? [game.trumpCard] : [])];
     expect(new Set(faceUp).size).toBe(faceUp.length);
     expect(faceUp.every((c) => FULL_DECK.includes(c))).toBe(true);
   });
@@ -85,7 +89,7 @@ describe('the reference match (docs/plans/21-reference-matches.md)', () => {
   });
   it('is at its most crowded on the last hand, a whole trick in the middle and every seat with tricks', () => {
     const { game, shownTrick } = ohShtReplay(ref.crowded, false);
-    expect(game.handIndex).toBe(9);
+    expect(game.handIndex).toBe(7);
     expect(shownTrick?.plays.length).toBe(5);
     expect(game.tricksWon.every((n) => n > 0)).toBe(true);
   });

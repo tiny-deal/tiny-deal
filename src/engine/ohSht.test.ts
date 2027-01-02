@@ -7,6 +7,7 @@ import {
   forbiddenBid,
   handSizes,
   handPoints,
+  OH_SHT_NOW,
   OH_SHT_RULES,
   legalBids,
   legalBidsFromView,
@@ -26,6 +27,9 @@ import {
 const SEATS = seatsAt(5);
 import { mulberry32 } from './rng';
 
+/** 1, 2, … `n`. */
+const upTo = (n: number) => Array.from({ length: n }, (_, i) => i + 1);
+
 /** One random legal action (the next hand dealt between hands). */
 function step(s: OhShtState, rng: () => number): OhShtState {
   if (s.phase === 'handOver') return applyAction(s, { type: 'next' });
@@ -39,7 +43,7 @@ function step(s: OhShtState, rng: () => number): OhShtState {
 
 function playOut(seed: number, dealer: Seat = 4): OhShtState[] {
   const rng = mulberry32(seed * 7 + 1);
-  const out = [newOhShtGame(seed, dealer)];
+  const out = [newOhShtGame(seed, dealer, OH_SHT_NOW)];
   while (out[out.length - 1]!.phase !== 'over') out.push(step(out[out.length - 1]!, rng));
   return out;
 }
@@ -47,14 +51,24 @@ function playOut(seed: number, dealer: Seat = 4): OhShtState[] {
 /** The last hand, ten cards each, with `dealer` dealing it: the hands before played at random. */
 function tenCards(seed: number, dealer: Seat = 4): OhShtState {
   const rng = mulberry32(seed * 7 + 3);
-  let s = newOhShtGame(seed, (((dealer - 9) % 5) + 5) % 5 as Seat);
-  while (s.handIndex < 9) s = step(s, rng);
+  let s = newOhShtGame(seed, (((dealer - 7) % 5) + 5) % 5 as Seat, OH_SHT_NOW);
+  while (s.handIndex < 7) s = step(s, rng);
   return s;
 }
 
 describe('the hands', () => {
-  it('runs one card up to ten: ten hands', () => {
-    expect(handSizes(5)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+  it('run from three cards up to the most the pack deals evenly', () => {
+    const at = (seats: number) => handSizes({ ...OH_SHT_NOW, seats });
+    expect(at(4)).toEqual([3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13]);
+    expect(at(5)).toEqual([3, 4, 5, 6, 7, 8, 9, 10]);
+    expect(at(6)).toEqual([3, 4, 5, 6, 7, 8]);
+    expect(newOhShtGame(1, 4, OH_SHT_NOW).size).toBe(3);
+  });
+
+  it('ran from one card up to ten, or eight, by version 1, which a log with no version still means', () => {
+    const at = (seats: number) => handSizes({ seats });
+    expect([at(4), at(5)]).toEqual([upTo(10), upTo(10)]);
+    expect(at(6)).toEqual(upTo(8));
     expect(newOhShtGame(1).size).toBe(1);
   });
 
@@ -131,6 +145,8 @@ describe('play', () => {
     const plays = (cards: Card[]) => cards.map((card, i) => ({ seat: i as Seat, card }));
     expect(trickWinner(plays(['KH', 'AH', '2S', 'QH', '3D']), 'S')).toBe(2);
     expect(trickWinner(plays(['KH', 'AH', '2D', 'QH', '3D']), 'S')).toBe(1);
+    // With no trump, only the suit led can win.
+    expect(trickWinner(plays(['KH', 'AH', '2S', 'QH', 'AD']), null)).toBe(1);
     expect(trickWinner(plays(['5C', '2S', '3S', 'AC', 'KS']), 'S')).toBe(4);
   });
 
@@ -166,7 +182,7 @@ describe('scoring', () => {
 
   it('by either scoring a game is the same cards, and only its made zeros and missed bids score differently', () => {
     const end = playOut(7).at(-1)!;
-    const other = replayOhSht(7, end.results[0]!.dealer, end.actions, { ...OH_SHT_RULES, scoring: 'glassman' });
+    const other = replayOhSht(7, end.results[0]!.dealer, end.actions, { ...OH_SHT_NOW, scoring: 'glassman' });
     const cells = end.results.flatMap((r, i) => r.seats.map((x, s) => ({ x, y: other.results[i]!.seats[s]!, size: r.size })));
     expect(cells.some(({ x }) => x.made && x.bid === 0)).toBe(true);
     for (const { x, y, size } of cells) expect(y).toEqual({ ...x, points: !x.made ? x.tricks : x.bid === 0 ? 5 + size : x.points });
@@ -180,13 +196,13 @@ describe('whole games, played at random', () => {
     for (const seed of seeds) {
       const states = playOut(seed, (seed % 5) as Seat);
       const end = states[states.length - 1]!;
-      expect(end.results.length).toBe(10);
+      expect(end.results.length).toBe(8);
       for (const [i, r] of end.results.entries()) {
-        expect(r.size).toBe(handSizes(5)[i]);
+        expect(r.size).toBe(handSizes(OH_SHT_NOW)[i]);
         // The Dealer is stuck: no hand's bids add up to its size.
         expect(r.seats.reduce((t, x) => t + x.bid, 0)).not.toBe(r.size);
         expect(r.seats.reduce((t, x) => t + x.tricks, 0)).toBe(r.size);
-        for (const x of r.seats) expect(x.points).toBe(handPoints(x.bid, x.tricks, r.size, OH_SHT_RULES));
+        for (const x of r.seats) expect(x.points).toBe(handPoints(x.bid, x.tricks, r.size, OH_SHT_NOW));
         // The deal passes to the left.
         if (i > 0) expect(r.dealer).toBe(next(end.results[i - 1]!.dealer, 5));
       }
@@ -194,7 +210,7 @@ describe('whole games, played at random', () => {
       const top = Math.max(...end.score);
       expect(end.winners).toEqual(SEATS.filter((s) => end.score[s] === top));
       // A game is its seed, its first Dealer and its actions.
-      expect(replayOhSht(seed, (seed % 5) as Seat, end.actions)).toEqual(end);
+      expect(replayOhSht(seed, (seed % 5) as Seat, end.actions, OH_SHT_NOW)).toEqual(end);
     }
   });
 
@@ -231,26 +247,33 @@ describe('whole games, played at random', () => {
 });
 
 describe.each([
-  [4, 10],
-  [6, 8],
-])('at a table of %i', (n, most) => {
-  it(`deals one card up to ${most}, a card always left to turn, and the deal goes all the way round`, () => {
+  [4, 1, 1, 10],
+  [6, 1, 1, 8],
+  [4, 2, 3, 13],
+  [6, 2, 3, 8],
+])('at a table of %i, by version %i', (n, version, first, most) => {
+  it(`deals ${first} up to ${most}, a card turned whenever one is left, and the deal goes all the way round`, () => {
     const rng = mulberry32(n);
-    let s = newOhShtGame(77, undefined, { ...OH_SHT_RULES, seats: n });
+    const rules = { ...OH_SHT_RULES, seats: n, ...(version > 1 ? { version } : {}) };
+    let s = newOhShtGame(77, undefined, rules);
     expect(s.dealer).toBe(n - 1);
     while (s.phase !== 'over') {
       if (s.phase === 'bid' && s.bids.every((b) => b === null)) {
-        const all = [...s.hands.flat(), s.trumpCard];
+        const left = 52 - n * s.size;
+        const all = [...s.hands.flat(), ...(s.trumpCard ? [s.trumpCard] : [])];
         expect(s.hands.map((h) => h.length)).toEqual(seatsAt(n).map(() => s.size));
-        expect(new Set(all).size).toBe(n * s.size + 1);
-        expect(s.trumpCard).toBeDefined();
+        expect(new Set(all).size).toBe(n * s.size + Math.min(1, left));
+        // Four hands of thirteen are the whole pack: no trump, and nothing unseen but what the others hold.
+        expect(s.trumpCard === null).toBe(left === 0);
+        expect(ohShtView(s, 0).trump === null).toBe(left === 0);
+        expect(ohShtView(s, 0).unseen.length).toBe(52 - s.size - Math.min(1, left));
       }
       s = step(s, rng);
     }
-    expect(s.results.map((r) => r.size)).toEqual(Array.from({ length: most }, (_, i) => i + 1));
-    expect(s.results.map((r) => r.dealer)).toEqual(Array.from({ length: most }, (_, i) => (n - 1 + i) % n));
+    expect(s.results.map((r) => r.size)).toEqual(upTo(most).slice(first - 1));
+    expect(s.results.map((r) => r.dealer)).toEqual(s.results.map((_, i) => (n - 1 + i) % n));
     for (const r of s.results) expect(r.seats.reduce((t, x) => t + x.tricks, 0)).toBe(r.size);
     expect(s.tricks.every((t) => t.plays.length === n)).toBe(true);
-    expect(replayOhSht(77, (n - 1) as Seat, s.actions, { ...OH_SHT_RULES, seats: n })).toEqual(s);
+    expect(replayOhSht(77, (n - 1) as Seat, s.actions, rules)).toEqual(s);
   });
 });

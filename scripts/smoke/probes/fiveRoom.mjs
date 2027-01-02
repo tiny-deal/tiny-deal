@@ -9,7 +9,7 @@
  * - five arrive seated, the seating fits a phone, and with five seated the ballot offers only the game that seats five
  *   (the Snot Boogie rule), the others shown dimmed; its card carries its line and its five seats;
  * - every seat is a person: no AI is needed;
- * - every screen sees its own card at the bottom (hand 1 is one each), five different cards in all, and names every other player where
+ * - every screen sees its own card at the bottom (hand 1 is three each), fifteen different cards in all, and names every other player where
  *   the table seated them (each game is rotated so you are seat 0);
  * - the hand waits on the Dealer: Deal on their screen, who deals on everyone else's;
  * - the five bid in turn from the Dealer's left, the Dealer stuck, then play the hand through; every browser agrees
@@ -168,20 +168,20 @@ export default {
       await shot(pages[dealerIx === 1 ? 2 : 1], 'room5-waiting-on-dealer');
       await pages[dealerIx].locator('.osaction .btn', { hasText: /^Deal$/ }).click();
       // Five tables dealing at once in one browser is slow going: give the deal its time.
-      for (const p of pages) await until(p, async () => (await state(p)).hand.length === 1, { tries: 300 });
+      for (const p of pages) await until(p, async () => (await state(p)).hand.length === 3, { tries: 300 });
       const hands = await Promise.all(pages.map(async (p) => (await state(p)).hand));
-      check('everyone holds one: hand 1 is one card each', hands.every((h) => h.length === 1), hands.map((h) => h.length));
-      check('five different cards: each sees their own hand, nobody else’s', new Set(hands.flat()).size === 5);
+      check('everyone holds three: hand 1 is three cards each', hands.every((h) => h.length === 3), hands.map((h) => h.length));
+      check('fifteen different cards: each sees their own hand, nobody else’s', new Set(hands.flat()).size === 15);
       await shot(pages[1], 'room5-deal-phone');
 
-      // --- The hand: five bids in turn, then its one trick, each browser acting only on its own turn.
-      const target = 5 + 5;
+      // --- The hand: five bids in turn, then its three tricks, each browser acting only on its own turn.
+      const target = 5 + 15;
       const deadline = Date.now() + 240_000;
       let log = [];
       let shotMid = false;
       while (Date.now() < deadline) {
         log = (await get(`/rooms/${code}?since=0`)).actions;
-        if (log.filter((e) => e.action.type === 'play').length >= 5) break;
+        if (log.filter((e) => e.action.type === 'play').length >= 15) break;
         let moved = false;
         for (const p of pages) moved = (await step(p)) || moved;
         if (!shotMid && log.length >= 5 + 3) {
@@ -196,8 +196,8 @@ export default {
       const bids = log.filter((e) => e.action.type === 'bid');
       check('five bids, from the Dealer’s left round to the Dealer', bids.length === 5 && bids.map((e) => e.seat).join() === [1, 2, 3, 4, 5].map((k) => (dealerSeat + k) % 5).join(), bids.map((e) => e.seat));
       const sum = bids.reduce((a, e) => a + e.action.bid, 0);
-      check('the Dealer was stuck: the bids do not add up to one', sum !== 1, sum);
-      check('every seat played its one', [0, 1, 2, 3, 4].every((seat) => log.filter((e) => e.seat === seat && e.action.type === 'play').length === 1));
+      check('the Dealer was stuck: the bids do not add up to three', sum !== 3, sum);
+      check('every seat played its three', [0, 1, 2, 3, 4].every((seat) => log.filter((e) => e.seat === seat && e.action.type === 'play').length === 3));
 
       // --- Every browser agrees: empty hands, and five results on the chips.
       for (const p of pages) await until(p, async () => (await state(p)).results === 5, { tries: 80 });
@@ -227,8 +227,8 @@ export default {
       const allTold = (await Promise.all(pages.map((p, i) => until(p, () => told(p, i), { tries: 80 })))).every(Boolean);
       check('and everyone else sees the ring on who deals, and is offered nothing', allTold, await Promise.all(pages.map((p) => p.locator('.osaction').innerText())));
       await pages[nextIx].locator('.osaction .btn', { hasText: /^Deal$/ }).click();
-      for (const p of pages) await until(p, async () => (await state(p)).hand.length === 2, { tries: 300 });
-      check('hand two: two cards each', (await Promise.all(pages.map((p) => state(p)))).every((s) => s.hand.length === 2));
+      for (const p of pages) await until(p, async () => (await state(p)).hand.length === 4, { tries: 300 });
+      check('hand two: four cards each', (await Promise.all(pages.map((p) => state(p)))).every((s) => s.hand.length === 4));
 
       // --- A reload rejoins the same seat and the same hand, from the log.
       const before = (await state(pages[3])).hand;

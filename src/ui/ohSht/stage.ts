@@ -7,8 +7,10 @@
  * holds while a trick is in the middle, and a card from everyone in the pile. Seats are local: 0 is you.
  */
 import { FULL_DECK, type Card } from '../../engine/cards';
+import { entryToDeal } from '../../engine/houseRules';
+import { ohShtSpec } from '../../engine/specs';
 import { dealerAtStart } from '../../engine/spec';
-import { applyAction, handSizes, newOhShtGame, OH_SHT_RULES, perSeat, seatsAt, next, ohShtView, trickWinner, trumpOf, type Action, type OhShtRules, type OhShtState, type OhShtTrick, type Seat, type TrickPlay } from '../../engine/ohSht';
+import { applyAction, handSizes, newOhShtGame, OH_SHT_HOUSE, OH_SHT_NOW, perSeat, seatsAt, next, ohShtView, trickWinner, trumpOf, type Action, type OhShtRules, type OhShtState, type OhShtTrick, type Seat, type TrickPlay } from '../../engine/ohSht';
 import reference from './reference.json';
 import { chartOhSht } from '../../ai/ohSht/agent';
 
@@ -41,7 +43,7 @@ function auto(s: OhShtState): Action {
 
 /** A game at a table of `seats` whose hand `hand` is dealt by `dealer`, played until `done`. */
 function playUntil(seed: number, seats: number, hand: number, dealer: Seat, done: (s: OhShtState) => boolean): OhShtState {
-  let s = newOhShtGame(seed, dealerAtStart(dealer, hand, seats) as Seat, { ...OH_SHT_RULES, seats });
+  let s = newOhShtGame(seed, dealerAtStart(dealer, hand, seats) as Seat, { ...OH_SHT_NOW, seats });
   for (let guard = 0; !done(s); guard++) {
     if (s.phase === 'over' || guard > 5000) throw new Error('scene: the game never got there');
     s = applyAction(s, auto(s));
@@ -58,13 +60,13 @@ const AI_NAMES: Partial<Record<Seat, string>> = { 1: 'Leslie', 2: 'Theresa', 3: 
 const LONG_NAMES: Partial<Record<Seat, string>> = { 1: 'Christopher Featherstone', 2: 'Maximiliana Wolfenbarger', 3: 'Bartholomew Underwoodley', 4: 'Anastasia Montgomery-Lee', 5: 'Theodora Abernathy-Smith' };
 
 /**
- * The last hand (ten cards, or eight when six play), everyone bid all of it, and then everything at once: every hand
+ * The last hand (thirteen cards, ten or eight, for four, five or six), everyone bid all of it, and then everything at once: every hand
  * still full, all but one of its tricks in every
  * strip (the most one holds with a trick still in the middle), and the trick lying finished in the pile, laid from
  * seat 1 so that yours lies on top, nearest your hand. The Dealer is seat 3, a column, and the pack lies aside.
  */
 function clutter(seats: number): OhShtScene {
-  const last = handSizes(seats).length - 1;
+  const last = handSizes({ ...OH_SHT_NOW, seats }).length - 1;
   const dealt = playUntil(20261020, seats, last, 3, (s) => s.handIndex === last);
   // From the Dealer's left round to the Dealer: everyone bids every trick. The Dealer is stuck only when the others leave room.
   const game = bidAll(dealt, dealt.hands.map(() => dealt.size));
@@ -72,9 +74,9 @@ function clutter(seats: number): OhShtScene {
   const held = new Set<Card>(game.hands.flat());
   const undealt = FULL_DECK.filter((c) => !held.has(c) && c !== game.trumpCard);
   // The others' cards come from their own hands (face down there, so nothing shows twice); yours is the pack's
-  // unturned card, since your hand is face up.
+  // unturned card, since your hand is face up. Four hands of thirteen leave none: yours then comes out of your hand.
   const order: Seat[] = [...seatsAt(seats).slice(1), YOU];
-  const plays: TrickPlay[] = order.map((seat) => ({ seat, card: seat === YOU ? undealt[0]! : game.hands[seat][game.hands[seat].length - 1]! }));
+  const plays: TrickPlay[] = order.map((seat) => ({ seat, card: seat === YOU && undealt[0] ? undealt[0] : game.hands[seat][game.hands[seat].length - 1]! }));
   const middle = new Set(plays.map((p) => p.card));
   const shownTrick: OhShtTrick = { leader: 1, plays, winner: trickWinner(plays, trump) };
   // All but one of the hand's tricks in every strip: face down, so any cards will do, so long as none is in the middle.
@@ -86,7 +88,7 @@ function clutter(seats: number): OhShtScene {
       tricks.push({ leader: seat, winner: seat, plays: cards.map((card, i) => ({ seat: i as Seat, card })) });
     }
   return {
-    game: { ...game, phase: 'play', trick: [], tricks, tricksWon: perSeat(game.hands.map(() => dealt.size - 1)), leader: shownTrick.winner, turn: shownTrick.winner },
+    game: { ...game, hands: perSeat(game.hands.map((h, s) => (s === YOU ? h.filter((c) => !middle.has(c)) : h))), phase: 'play', trick: [], tricks, tricksWon: perSeat(game.hands.map(() => dealt.size - 1)), leader: shownTrick.winner, turn: shownTrick.winner },
     shownTrick,
     toDeal: null,
     yourTurn: false,
@@ -95,11 +97,11 @@ function clutter(seats: number): OhShtScene {
 }
 
 /** What the others have bid in `bid`, by the table's seats: one short of the hand, so 1 is struck from your row. */
-const BIDS: Readonly<Record<number, readonly number[]>> = { 4: [3, 2, 4], 5: [3, 2, 3, 1], 6: [1, 2, 1, 2, 1] };
+const BIDS: Readonly<Record<number, readonly number[]>> = { 4: [4, 3, 5], 5: [3, 2, 3, 1], 6: [1, 2, 1, 2, 1] };
 
 /** The last hand, and you deal: the others have bid; the pack and trump aside. */
 function bid(seats: number): OhShtScene {
-  const last = handSizes(seats).length - 1;
+  const last = handSizes({ ...OH_SHT_NOW, seats }).length - 1;
   const dealt = playUntil(20261021, seats, last, YOU, (s) => s.handIndex === last);
   const game = bidAll(dealt, BIDS[seats]!);
   return { game, shownTrick: null, toDeal: null, yourTurn: true, names: AI_NAMES };
@@ -111,7 +113,7 @@ function bid(seats: number): OhShtScene {
  */
 function handEnd(seats: number, toDeal: Seat | null): OhShtScene {
   // The seat to your right dealt it, so the next deal, the last, is yours.
-  const hand = handSizes(seats).length - 2;
+  const hand = handSizes({ ...OH_SHT_NOW, seats }).length - 2;
   const game = playUntil(20261060, seats, hand, (seats - 1) as Seat, (s) => s.handIndex === hand && s.phase === 'handOver');
   return { game, shownTrick: null, toDeal, gather: toDeal !== null, yourTurn: false, names: AI_NAMES };
 }
@@ -119,23 +121,27 @@ function handEnd(seats: number, toDeal: Seat | null): OhShtScene {
 /** The reference match (scripts/reference-match.mts; docs/plans/21-reference-matches.md). */
 export const OH_SHT_REFERENCE = reference as { seed: number; dealer: Seat; steps: number; kinds: { kind: string; step: number }[]; crowded: number; actions: Action[] };
 
+const rulesOf = (scoring: OhShtRules['scoring']) => entryToDeal(OH_SHT_HOUSE, { scoring }) as unknown as Action;
+const RULES = { standard: rulesOf('standard'), glassman: rulesOf('glassman') } as const;
+
 /**
  * The reference match after `step` actions, as the table shows it then: a trick just completed lies in the middle; at a
  * hand's end the cards gather and the next Dealer is waited on; you are waited on whenever it is your move.
- * By another `scoring` the match is the same, card for card, and only its scores differ.
+ * Its first action is the table's rules, as a real log opens, so step 0 is drawn by them too: by another `scoring` the match is the same, card for
+ * card, and only its scores differ.
  */
 export function ohShtReplay(step: number, long: boolean, scoring: OhShtRules['scoring'] = 'standard'): OhShtScene {
   const { seed, dealer, actions } = OH_SHT_REFERENCE;
-  const n = Math.max(0, Math.min(step, actions.length));
-  let before = newOhShtGame(seed, dealer, { ...OH_SHT_RULES, scoring });
+  const n = Math.max(1, Math.min(step, actions.length));
+  let before = ohShtSpec.newGame(seed, dealer);
   let game = before;
   for (let i = 0; i < n; i++) {
     before = game;
-    game = applyAction(game, actions[i]!);
+    game = ohShtSpec.apply(game, i === 0 ? RULES[scoring] : actions[i]!);
   }
   const named = long ? { names: LONG_NAMES, people: [1, 2, 3, 4] as Seat[] } : { names: AI_NAMES };
   if (game.phase === 'handOver') return { game, shownTrick: null, toDeal: next(game.dealer, game.rules.seats), gather: true, yourTurn: false, ...named };
-  const justDone = n > 0 && game.phase === 'play' && game.trick.length === 0 && game.tricks.length > before.tricks.length;
+  const justDone = game.phase === 'play' && game.trick.length === 0 && game.tricks.length > before.tricks.length;
   const shownTrick = justDone ? game.tricks[game.tricks.length - 1]! : null;
   const yourTurn = !shownTrick && (game.phase === 'bid' || game.phase === 'play') && game.turn === YOU;
   return { game, shownTrick, toDeal: null, yourTurn, ...named };

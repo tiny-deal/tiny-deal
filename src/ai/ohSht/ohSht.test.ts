@@ -4,16 +4,17 @@
  * bids and plays, the Dealer included, over whole games.
  */
 import { describe, expect, it } from 'vitest';
-import { applyAction, legalBids, legalCards, newOhShtGame, ohShtView, type OhShtState, type Seat } from '../../engine/ohSht';
-import { mulberry32 } from '../../engine/rng';
+import { applyAction, legalBids, legalCards, newOhShtGame, OH_SHT_NOW, ohShtView, type OhShtState, type Seat } from '../../engine/ohSht';
+import { FULL_DECK } from '../../engine/cards';
+import { mulberry32, shuffle } from '../../engine/rng';
 import { ohShtAgentFor } from './agent';
-import { countBid, countTricks, legalIdx, playOut, policyCard, simFrom, toIdx } from './heuristic';
+import { countBid, countTricks, legalIdx, ownTricks, playOut, policyCard, simFrom, toIdx } from './heuristic';
 import { bidsFor, slip } from './player';
 
-function game(level: Parameters<typeof ohShtAgentFor>[0], seed: number, hands = 10): OhShtState {
+function game(level: Parameters<typeof ohShtAgentFor>[0], seed: number, hands = 8, seats = 5): OhShtState {
   const agent = ohShtAgentFor(level);
   const rng = mulberry32(seed);
-  let s = newOhShtGame(seed, (seed % 5) as Seat);
+  let s = newOhShtGame(seed, (seed % seats) as Seat, { ...OH_SHT_NOW, seats });
   while (s.phase !== 'over' && s.results.length < hands) {
     if (s.phase === 'handOver') {
       s = applyAction(s, { type: 'next' });
@@ -34,6 +35,14 @@ describe('the count', () => {
     expect(countTricks(['AS', 'KS', 'QS', 'JS', 'TS'], 'S', 5)).toBeLessThanOrEqual(5);
   });
 
+  it('with no trump, comes to about the hand’s tricks over the four who share the pack', () => {
+    for (let seed = 1; seed <= 20; seed++) {
+      const pack = shuffle(FULL_DECK, mulberry32(seed));
+      const four = [0, 1, 2, 3].map((i) => ownTricks(pack.slice(i * 13, i * 13 + 13), null, 13));
+      expect(four.reduce((a, b) => a + b, 0)).toBeCloseTo(13);
+    }
+  });
+
   it('moves the Dealer off the forbidden number', () => {
     // Four bids of 0 in a three-card hand: the Dealer may not bid 3.
     expect(countBid(['AS', 'KS', 'QS'], 'S', 3, [0, 0, 0, 0, null], 4, 4)).not.toBe(3);
@@ -42,7 +51,7 @@ describe('the count', () => {
 
 describe('the policy', () => {
   it('plays a legal card in every position of a whole hand', () => {
-    let s = newOhShtGame(3, 4);
+    let s = newOhShtGame(3, 4, OH_SHT_NOW);
     while (s.phase === 'bid') s = applyAction(s, { type: 'bid', bid: legalBids(s, s.turn)[0]! });
     while (s.phase === 'play') {
       const v = ohShtView(s, s.turn);
@@ -68,7 +77,11 @@ describe('the policy', () => {
 describe('the levels', () => {
   it('make only legal bids and plays over whole games', () => {
     for (const level of ['random', 'chart', 'easy', 'medium'] as const) expect(game(level, 11).phase).toBe('over');
-    expect(game('hard', 12, 6).results.length).toBe(6);
+    expect(game('hard', 12, 5).results.length).toBe(5);
+  });
+
+  it('play a table of four to its end, the last hand with no trump', () => {
+    for (const level of ['chart', 'easy', 'medium'] as const) expect(game(level, 13, 11, 4).results.at(-1)).toMatchObject({ size: 13, trumpCard: null });
   });
 
   it('imagine the seats still to bid bidding by the count, round to the Dealer', () => {

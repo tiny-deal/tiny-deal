@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /**
- * Oh Sh*t plays through (docs/plans/20-oh-sht.md): hand 1, one card to each of five, the trump turned only once
+ * Oh Sh*t plays through (docs/plans/20-oh-sht.md): hand 1, three cards to each of five, the trump turned only once
  * the deal has landed and the pack set aside with it, out of every column, a bid by tapping a number, the trick a
  * pile in the middle where no card ever covers another's index, every seat's result on its bid chip, the plain
  * score sheet in the log, and hand 2 dealt by you, the Dealer, with your forbidden number
  * struck. The five-seat table is a fixed canvas: nothing in a column moves as cards leave it and bids are said. Then a
- * made zero by either *Scoring* (Standard, Alternate), and a game dealt from the rules menu by the other one.
+ * made zero by either *Scoring* (Standard, Alternate), and a game dealt from the rules menu by the other one. And the last hand
+ * of a table of four, thirteen cards each: the whole pack, so nothing is turned or set aside and the chip says *No trump*,
+ * with fourteen numbers to bid, each a finger wide on a small phone and clear of the words above them.
  */
 import { BASE, open, setRule, shot, until, VIEWS, wait, tapCard } from '../lib.mjs';
 
@@ -42,6 +44,48 @@ const layout = (page) =>
     }),
   );
 
+/** The last hand of four: dealt live from the end of the hand before, then played to the game's end. */
+async function noTrump(browser, check) {
+  // Seats and steps: the rules' entry, ten hands of three to twelve (four bids and every card), and the nine deals between.
+  const page = await open(browser, { view: 'phone', path: '/oh-sht?seed=3&rules=seats:4&from=350' });
+  await page.evaluate(() => {
+    window.__turned = false;
+    const tick = () => {
+      if (document.querySelector('.strip')?.getAttribute('data-hand') === '11' && document.querySelector('.stock__faceup, .kit5__deck--aside')) window.__turned = true;
+      requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  });
+  check('four seats, the last hand: your bid comes round', await until(page, async () => (await state(page)).bids.length > 0, { tries: 200 }), await state(page));
+  const s = await state(page);
+  check('thirteen cards each, and 0 to 13 to bid', s.hand === '11' && s.handCards === 13 && s.backs.slice(0, 3).every((n) => n === 13) && s.bids.length === 14, s);
+  check('the chip says No trump, and nothing is turned or left aside', s.trump === 'none' && (await page.locator('.kit5__trump').innerText()) === 'No trump' && s.faceup === null && s.pack === null, s);
+  await shot(page, 'ohsht-phone-no-trump');
+  await page.locator('.osbids__n:not([disabled])').nth(3).click();
+  const over = async () => (await page.locator('.gameover__row').count()) === 4;
+  const deadline = Date.now() + 150_000;
+  while (Date.now() < deadline && !(await over())) {
+    if ((await state(page)).pickable > 0) await tapCard(page.locator('.oshand .card--playable').first()).catch(() => {});
+    else await wait(page, 120);
+  }
+  check('it plays to the game’s end', await over(), await state(page));
+  check('and no card was ever turned in it', !(await page.evaluate(() => window.__turned)));
+  check('with no console errors', page.errors.length === 0, page.errors.slice(0, 3));
+  await page.context().close();
+
+  const small = await open(browser, { view: { viewport: { width: 375, height: 667 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true }, path: '/oh-sht?stage=bid&seats=4' });
+  await wait(small, 800);
+  const row = await small.evaluate(() => {
+    const boxes = [...document.querySelectorAll('.osbids__n')].map((b) => b.getBoundingClientRect());
+    const words = document.createRange();
+    words.selectNodeContents(document.querySelector('.kit-phase'));
+    return { n: boxes.length, least: Math.min(...boxes.map((b) => b.width)), top: Math.min(...boxes.map((b) => b.top)), words: words.getBoundingClientRect().bottom, wide: document.documentElement.scrollWidth - innerWidth };
+  });
+  check('a small phone: fourteen bids, each a finger wide, clear of the words above', row.n === 14 && row.least >= 40 && row.top >= row.words - 1 && row.wide <= 0, row);
+  await shot(small, 'ohsht-small-no-trump');
+  await small.context().close();
+}
+
 export default {
   name: 'ohSht',
   async run({ browser, check }) {
@@ -60,11 +104,11 @@ export default {
     const deal = await page.evaluate(() => ({ early: window.__deal.some((f) => f.flights > 0 && f.faceup), flew: window.__deal.some((f) => f.flights > 0), frames: window.__deal.length }));
     check('the trump card turns only once the deal has landed', deal.flew && !deal.early, deal);
     let s = await state(page);
-    check('one card each in hand 1: yours, and one back at each of the four others', s.handCards === 1 && s.backs.every((n) => n === 1), s);
-    check('the pack keeps what was not dealt, set aside with the turned card on it', s.pack === '47 cards' && s.aside && s.faceup !== null, s);
+    check('three cards each in hand 1: yours, and three backs at each of the four others', s.handCards === 3 && s.backs.every((n) => n === 3), s);
+    check('the pack keeps what was not dealt, set aside with the turned card on it', s.pack === '37 cards' && s.aside && s.faceup !== null, s);
     check('and out of every column', s.colPacks === 0, s);
     check('the trump chip, beside it, says the turned card’s suit', s.trump !== null && s.faceup?.endsWith(s.trump) && (await page.locator('.kit5__aside .kit5__trump').count()) === 1, s);
-    check('your bid is 0 or 1, both open to you', s.bids.length === 2 && s.bids.every((b, i) => b.n === i && !b.off && !b.no), s.bids);
+    check('your bid is 0 to 3, all open to you', s.bids.length === 4 && s.bids.every((b, i) => b.n === i && !b.off && !b.no), s.bids);
     const before = await layout(page);
     await shot(page, 'ohsht-phone-bid');
 
@@ -157,10 +201,10 @@ export default {
     check('as the Dealer you bid last', await until(page, async () => (await state(page)).bids.length > 0, { tries: 160 }), await state(page));
     s = await state(page);
     const others = s.chips.slice(1).map((c) => Number(/Bid (\d+)/.exec(c ?? '')?.[1]));
-    const no = 2 - others.reduce((a, b) => a + b, 0);
+    const no = 4 - others.reduce((a, b) => a + b, 0);
     const struck = s.bids.filter((b) => b.no);
-    check('two cards this hand: 0 to 2 to bid', s.handCards === 2 && s.bids.length === 3, s);
-    if (no >= 0 && no <= 2) {
+    check('four cards this hand: 0 to 4 to bid', s.handCards === 4 && s.bids.length === 5, s);
+    if (no >= 0 && no <= 4) {
       check('the number that would make the bids add up is struck through and refused', struck.length === 1 && struck[0].n === no && struck[0].off, { struck, no, others });
       check('and the status says so', s.status.includes(`so not ${no}`), s.status);
     } else check('nothing is struck when the bids are already past the tricks', struck.length === 0, { struck, others });
@@ -170,12 +214,14 @@ export default {
     check('no console errors', page.errors.length === 0, page.errors.slice(0, 3));
     await page.context().close();
 
-    // --- Scoring: the reference match's eight-card hand, where you missed a bid of 2 with 4 tricks and seats 1 and 3 made a zero.
-    for (const [path, unders] of [['?stage=replay#227', '+0,+10,+13,+10,+11'], ['?stage=replay&scoring=glassman#227', '+4,+13,+13,+13,+11']]) {
+    await noTrump(browser, check);
+
+    // --- Scoring: the reference match's eight-card hand, where you missed a bid of 2 with 3 tricks and seat 3 made a zero.
+    for (const [path, unders] of [['?stage=replay#201', '+0,+13,+11,+10,+11'], ['?stage=replay&scoring=glassman#201', '+3,+13,+11,+13,+11']]) {
       const p = await open(browser, { view: 'phone', path: `/oh-sht${path}` });
       const said = (await p.locator('.strip__under').allInnerTexts()).map((t) => t.trim()).join();
       check(`${path}: a made zero and a missed bid score what the table says`, said === unders, said);
-      await shot(p, `ohsht-phone-zero-${unders.includes('10') ? 'standard' : 'alternate'}`);
+      await shot(p, `ohsht-phone-zero-${unders.startsWith('+0') ? 'standard' : 'alternate'}`);
       await p.context().close();
     }
     // --- Chosen in the rules menu, and a game is dealt by it.

@@ -23,6 +23,8 @@ const barred = (s: OhShtSeen) => {
   const legal = legalBidsFromView(s.view);
   return Array.from({ length: s.view.size + 1 }, (_, b) => b).find((b) => !legal.includes(b)) ?? null;
 };
+/** What is trump, in a sentence. */
+const trumpSaid = (s: OhShtSeen) => (s.view.trump ? `${SUIT_SYMBOL[s.view.trump]} is trump.` : 'No trump this hand.');
 const mine = (s: OhShtSeen) => s.view.bids[0] ?? 0;
 const need = (s: OhShtSeen) => mine(s) - s.view.tricksWon[0];
 
@@ -49,7 +51,7 @@ export const OH_SHT_CUES: readonly Cue<OhShtSeen>[] = [
     id: 'os.void',
     level: 'remind',
     when: (s) => playing(s) && led(s) !== null && !holds(s, led(s)!),
-    say: (s) => `No ${SUIT_SYMBOL[led(s)!]}: play anything. A ${SUIT_SYMBOL[s.view.trump]} would take it.`,
+    say: (s) => `No ${SUIT_SYMBOL[led(s)!]}: play anything.${s.view.trump ? ` A ${SUIT_SYMBOL[s.view.trump]} would take it.` : ' With no trump, it can’t win.'}`,
   },
   {
     id: 'os.follow',
@@ -69,7 +71,7 @@ export const OH_SHT_CUES: readonly Cue<OhShtSeen>[] = [
     when: (s) => playing(s) && s.view.trick.length === 0,
     say: (s) =>
       need(s) > 0
-        ? `You bid ${mine(s)}: take exactly ${need(s)} more. ${SUIT_SYMBOL[s.view.trump]} is trump. Lead any card.`
-        : `You have the ${mine(s)} you bid: take no more. ${SUIT_SYMBOL[s.view.trump]} is trump. Lead any card.`,
+        ? `You bid ${mine(s)}: take exactly ${need(s)} more. ${trumpSaid(s)} Lead any card.`
+        : `You have the ${mine(s)} you bid: take no more. ${trumpSaid(s)} Lead any card.`,
   },
 ];

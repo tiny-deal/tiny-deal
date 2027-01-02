@@ -63,7 +63,7 @@ running and re-run the suite quickly.
 | `seats` | Oh Sh*t's Seats: alone at 4 and at 6, two browsers in a room of six then four, and never fewer chairs than people |
 | `premiums` | Ninety-Nine's Premium Bids: Off, and Call Trump alone and in a two-browser room, the bid that stands setting the trump both see |
 | `oceansRoom` | Two browsers in an Ocean's Eleven room: no Deal tap, both tap Flip, and the two screens agree |
-| `ohSht` | Oh Sh*t plays through: a hand of one, the trump turned after the deal lands |
+| `ohSht` | Oh Sh*t plays through: a hand of three, the trump turned after the deal lands |
 | `landing`    | Every game: on the frame a flight ends, a card lies exactly where it ended, at its size, angle and shadow, the same side up: played cards, gathered packets, German Whist's pairs, Ninety-Nine's bids, Ocean's Eleven's rows, all twelve cards of Hearts' pass. And no shadow on the trick changes as cards join it |
 | `origins`    | Every game (games.mjs), watched: every anchor holds its place, no card shows before its flight lands, no console error; every deal leaves the pack where it is drawn; every hand's end lands on the pack; flights pass under the HUD |
 | `passes`     | Euchre's "Pass" chips stay for the round of bidding, clear with it, and nothing lies on them |

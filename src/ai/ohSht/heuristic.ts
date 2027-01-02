@@ -17,6 +17,7 @@ import { forbiddenFor, tricksAlwaysPay, type OhShtView, type Seat } from '../../
 import { shuffle, type Rng } from '../../engine/rng';
 
 export const SUIT_INDEX: Record<Suit, number> = { S: 0, H: 1, D: 2, C: 3 };
+export const NO_TRUMP = -1;
 export const toIdx = (c: Card): number => SUIT_INDEX[suitOf(c)] * 13 + rankOf(c) - 2;
 export const toCard = (i: number): Card => FULL_DECK[i]!;
 const suit = (i: number) => (i / 13) | 0;
@@ -31,6 +32,7 @@ export interface Sim {
   trick: number[];
   trickSeats: number[];
   turn: number;
+  /** Trump's suit index, or `NO_TRUMP`, which no card's suit is. */
   trump: number;
   /** A trick scores even when the bid is missed (`tricksAlwaysPay`). */
   tricksPay: boolean;
@@ -153,10 +155,10 @@ export function playOut(s: Sim): Sim {
 // ---------------------------------------------------------------------------
 
 /** Roughly how many tricks a hand takes: each card's chance, by rank, trump and the hand's size. */
-export function countTricks(hand: readonly Card[], trump: Suit, size: number): number {
+export function countTricks(hand: readonly Card[], trump: Suit | null, size: number): number {
   const bySuit = new Map<Suit, Card[]>(SUITS.map((x) => [x, []]));
   for (const c of hand) bySuit.get(suitOf(c))!.push(c);
-  const trumps = bySuit.get(trump)!.length;
+  const trumps = trump === null ? 0 : bySuit.get(trump)!.length;
   let est = 0;
   for (const c of hand) {
     const r = rankOf(c);
@@ -171,9 +173,24 @@ export function countTricks(hand: readonly Card[], trump: Suit, size: number): n
   return Math.min(size, est);
 }
 
+/**
+ * What a card of each rank takes with no trump: only four hands of thirteen have none, and every trick in them is
+ * somebody's high card or long suit, so the four of each come to its thirteen tricks (notebook 209).
+ */
+const NO_TRUMP_WORTH: Readonly<Record<number, number>> = { 14: 1.1, 13: 0.85, 12: 0.65, 11: 0.45, 10: 0.2 };
+
+/**
+ * How many tricks a seat bidding by the count says its own hand takes. The count above leaves tricks over when there is
+ * no trump. The seats imagined round the table still bid by it there: imagined bidding this, truer count, they fight
+ * the playouts' every trick, and Hard bids itself short (notebook 209).
+ */
+export function ownTricks(hand: readonly Card[], trump: Suit | null, size: number): number {
+  return trump === null ? Math.min(size, hand.reduce((t, c) => t + (NO_TRUMP_WORTH[rankOf(c)] ?? 0), 0)) : countTricks(hand, trump, size);
+}
+
 /** The count's bid for `seat`: the estimate rounded, the Dealer moved off the forbidden number to the nearer side. */
-export function countBid(hand: readonly Card[], trump: Suit, size: number, bids: readonly (number | null)[], seat: Seat, dealer: Seat): number {
-  const est = countTricks(hand, trump, size);
+export function countBid(hand: readonly Card[], trump: Suit | null, size: number, bids: readonly (number | null)[], seat: Seat, dealer: Seat, tricks = countTricks): number {
+  const est = tricks(hand, trump, size);
   let bid = Math.max(0, Math.min(size, Math.round(est)));
   const no = forbiddenFor(size, bids, seat, dealer);
   if (bid === no) bid = est >= bid ? (bid + 1 <= size ? bid + 1 : bid - 1) : bid - 1 >= 0 ? bid - 1 : bid + 1;
@@ -223,7 +240,7 @@ export function simFrom(view: OhShtView, hands: readonly (readonly Card[])[], bi
     trick: view.trick.map((p) => toIdx(p.card)),
     trickSeats: view.trick.map((p) => p.seat),
     turn: view.turn,
-    trump: SUIT_INDEX[view.trump],
+    trump: view.trump === null ? NO_TRUMP : SUIT_INDEX[view.trump],
     tricksPay: tricksAlwaysPay(view.rules),
     gone,
   };

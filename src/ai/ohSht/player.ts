@@ -18,7 +18,7 @@ import { eldest, handPoints, legalBidsFromView, legalCardsFromView, voidsFromTri
 import type { Rng } from '../../engine/rng';
 import { best, choose, evaluate, now, type Problem, type Rated } from '../engine/pimc';
 import type { Assessment } from '../types';
-import { countBid, imagineHands, playIdx, playOut, policyCard, simFrom, toCard, toIdx } from './heuristic';
+import { countBid, imagineHands, ownTricks, playIdx, playOut, policyCard, simFrom, toCard, toIdx } from './heuristic';
 import type { OhShtKnobs } from './knobs';
 
 export interface OhShtAgent {
@@ -76,7 +76,7 @@ function policyChoice(view: OhShtView): Card {
 function assessBid(view: OhShtView, rng: Rng, k: OhShtKnobs, deadline: number | null): Assessment<Action> {
   const legal = legalBidsFromView(view);
   const bid = (n: number): Action => ({ type: 'bid', bid: n });
-  const count = countBid(view.hand, view.trump, view.size, view.bids, view.seat, view.dealer);
+  const count = countBid(view.hand, view.trump, view.size, view.bids, view.seat, view.dealer, ownTricks);
   if (legal.length === 1) return { pick: bid(legal[0]!), scores: null };
   if (k.bidDeals <= 0) return { pick: bid(count), scores: null };
   const me = view.seat;

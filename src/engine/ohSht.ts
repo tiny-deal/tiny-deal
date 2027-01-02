@@ -6,9 +6,10 @@
  *
  * Two things shape this file:
  *
- * 1. **The hand size changes every hand**, from one card up to ten, or eight when six play (`handSizes`, one table,
- *    so the sequence is changed in one place). A hand deals only `size` cards each, so most of the pack can sit out of play:
- *    the view's `unseen` holds the cards nobody has shown, dealt or not.
+ * 1. **The hand size changes every hand**, from three cards up to the most the pack deals evenly: thirteen for four,
+ *    ten for five, eight for six (`handSizes`, one place for the sequence, and for the one it replaced). A hand deals
+ *    only `size` cards each, so most of the pack can sit out of play: the view's `unseen` holds the cards nobody has
+ *    shown, dealt or not. Four hands of thirteen are the whole pack: no card is left to turn, and that hand has no trump.
  * 2. **The Dealer is stuck**: bidding goes round from the Dealer's left, and the Dealer, last, may not bid the number
  *    that would make the bids add up to the hand's size. `forbiddenBid` is that number, when there is one.
  *
@@ -28,16 +29,21 @@ export const SEAT_COUNT = 5;
 
 /** The rules a table may choose (docs/decisions/0008, 0010). */
 export interface OhShtRules {
+  /** Left out for 1, the rules it was first released with: hands from one card, never past ten (`handSizes`). */
+  readonly version?: number;
   readonly seats: number;
   /** Standard: a made bid scores 10 plus the bid, a missed one nothing. Alternate, which is Matt Glassman's and goes by his name in the log: every trick scores a point, made or missed, and a made bid its bonus (`handPoints`). */
   readonly scoring: 'standard' | 'glassman';
   /** The room seats this many, and the game's log hasn't said so yet: nothing is dealt (spec.ts, `at`). */
   readonly unsaid?: true;
 }
+/** What a log that says nothing means: version 1. A new game is dealt by version 2 (`OH_SHT_HOUSE`). */
 export const OH_SHT_RULES: OhShtRules = { seats: SEAT_COUNT, scoring: 'standard' };
+/** Today's rules at their defaults: what a new game of five is played by. */
+export const OH_SHT_NOW: OhShtRules = { ...OH_SHT_RULES, version: 2 };
 /** `seats` is the one key a rooms server reads too: it seats the table by it (rooms/protocol.ts, SEATS_RULE). */
 export const OH_SHT_HOUSE: HouseRules = {
-  versions: [1],
+  versions: [1, 2],
   rules: [
     { key: 'seats', label: 'Seats', choices: [4, 5, 6].map((n) => ({ value: n, label: String(n) })), default: SEAT_COUNT },
     {
@@ -57,16 +63,18 @@ export const OH_SHT_HOUSE: HouseRules = {
 export const seatsAt = (count: number): readonly Seat[] => Array.from({ length: count }, (_, s) => s as Seat);
 export type OhShtPhase = 'bid' | 'play' | 'handOver' | 'over';
 
+const PACK = FULL_DECK.length;
+/** The first hand's cards. */
+const FIRST_HAND = 3;
+const upTo = (first: number, last: number): readonly number[] => Array.from({ length: last - first + 1 }, (_, i) => first + i);
+
 /**
- * The hands, by hand index: one card each, up to ten. **[house rule]** (the owner, 2026-10-24, after a week of play:
- * *"19 hands is too long. I think we go from 1 to 10 upward only to keep games a reasonable length but where the later
- * hands still have meaningful decisions to make and affect the game outcome."*; it was ten down to one and back up,
- * nineteen hands). Six seats stop at eight cards: nine each is 54, and eight leaves the pack a card to turn. This is
- * the whole of it.
+ * The hands, by hand index: three cards each, then one more each hand until the pack deals no more evenly. **[house
+ * rule]** (the owner, 2027-01-01). Version 1's went from one card up to ten, or eight when six play, and a game begun
+ * by it is finished by it. This is the whole of it.
  */
-const UP_TO_TEN: readonly number[] = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
-const UP_TO_EIGHT: readonly number[] = UP_TO_TEN.slice(0, 8);
-export const handSizes = (seats: number): readonly number[] => (seats > 5 ? UP_TO_EIGHT : UP_TO_TEN);
+export const handSizes = ({ seats, version = 1 }: Pick<OhShtRules, 'seats' | 'version'>): readonly number[] =>
+  version === 1 ? upTo(1, Math.min(10, Math.floor(PACK / seats))) : upTo(FIRST_HAND, Math.floor(PACK / seats));
 
 /** A made bid scores this plus the bid; a missed one, nothing. **[house rule]** */
 export const MADE_BONUS = 10;
@@ -103,7 +111,8 @@ export interface HandResult {
   dealer: Seat;
   /** Cards dealt to each seat this hand. */
   size: number;
-  trumpCard: Card;
+  /** Null for a hand that dealt the whole pack: no trump. */
+  trumpCard: Card | null;
   seats: PerSeat<SeatResult>;
 }
 
@@ -121,8 +130,8 @@ export interface OhShtState {
   /** Cards dealt to each seat this hand (`handSizes`). */
   readonly size: number;
   readonly hands: PerSeat<readonly Card[]>;
-  /** The card turned from the top of the pack after the deal; its suit is trump. */
-  readonly trumpCard: Card;
+  /** The card turned from the top of the pack after the deal; its suit is trump. Null when the deal took the whole pack: no trump. */
+  readonly trumpCard: Card | null;
   readonly bids: PerSeat<number | null>;
   readonly leader: Seat;
   readonly turn: Seat;
@@ -146,25 +155,25 @@ export function eldest(dealer: Seat, seats: number): Seat {
   return next(dealer, seats);
 }
 
-export const trumpOf = (state: { trumpCard: Card }): Suit => suitOf(state.trumpCard);
+export const trumpOf = (state: { readonly trumpCard: Card | null }): Suit | null => state.trumpCard && suitOf(state.trumpCard);
 
-export function power(card: Card, led: Suit, trump: Suit): number {
+export function power(card: Card, led: Suit, trump: Suit | null): number {
   const s = suitOf(card);
   if (s === trump) return 100 + rankOf(card);
   return s === led ? rankOf(card) : -1;
 }
 
-export function trickWinner(plays: readonly TrickPlay[], trump: Suit): Seat {
+export function trickWinner(plays: readonly TrickPlay[], trump: Suit | null): Seat {
   const led = suitOf(plays[0]!.card);
   let best = plays[0]!;
   for (const p of plays.slice(1)) if (power(p.card, led, trump) > power(best.card, led, trump)) best = p;
   return best.seat;
 }
 
-/** The cards are dealt one at a time from the Dealer's left; the next card off the pack is turned for trump. */
+/** The cards are dealt one at a time from the Dealer's left; the next card off the pack, if there is one, is turned for trump. */
 function deal(seed: number, handIndex: number, dealer: Seat, score: PerSeat<number>, results: readonly HandResult[], rules: OhShtRules): OhShtState {
   const n = rules.seats;
-  const size = handSizes(n)[handIndex]!;
+  const size = handSizes(rules)[handIndex]!;
   const rng = mulberry32((seed ^ (handIndex * 0x9e3779b1)) >>> 0);
   const pack = shuffle(FULL_DECK, rng);
   const hands: Card[][] = Array.from({ length: n }, () => []);
@@ -177,7 +186,7 @@ function deal(seed: number, handIndex: number, dealer: Seat, score: PerSeat<numb
     phase: 'bid',
     size,
     hands: perSeat(hands.map(sortCards)),
-    trumpCard: pack[size * n]!,
+    trumpCard: pack[size * n] ?? null,
     bids: perSeat(hands.map(() => null)),
     leader: eldest(dealer, n),
     turn: eldest(dealer, n),
@@ -250,7 +259,7 @@ function scoreHand(state: OhShtState): OhShtState {
   }));
   const score = perSeat(all.map((s) => state.score[s] + seats[s].points));
   const results = [...state.results, { handIndex: state.handIndex, dealer: state.dealer, size: state.size, trumpCard: state.trumpCard, seats }];
-  const over = state.handIndex === handSizes(state.rules.seats).length - 1;
+  const over = state.handIndex === handSizes(state.rules).length - 1;
   const top = Math.max(...score);
   return {
     ...state,
@@ -314,8 +323,8 @@ export interface OhShtView {
   handIndex: number;
   size: number;
   hand: readonly Card[];
-  trumpCard: Card;
-  trump: Suit;
+  trumpCard: Card | null;
+  trump: Suit | null;
   dealer: Seat;
   bids: PerSeat<number | null>;
   leader: Seat;
@@ -334,7 +343,7 @@ export interface OhShtView {
 }
 
 export function ohShtView(state: OhShtState, seat: Seat): OhShtView {
-  const seen = new Set<Card>([...state.hands[seat], state.trumpCard, ...state.trick.map((p) => p.card), ...state.tricks.flatMap((t) => t.plays.map((p) => p.card))]);
+  const seen = new Set<Card>([...state.hands[seat], ...(state.trumpCard ? [state.trumpCard] : []), ...state.trick.map((p) => p.card), ...state.tricks.flatMap((t) => t.plays.map((p) => p.card))]);
   return {
     seat,
     phase: state.phase,

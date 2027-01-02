@@ -10,7 +10,9 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { mulberry32 } from '../src/engine/rng';
-import { applyAction, forbiddenBid, newOhShtGame, ohShtView, trumpOf, type Action as OhShtAction, type OhShtState, type Seat } from '../src/engine/ohSht';
+import { entryToDeal } from '../src/engine/houseRules';
+import { ohShtSpec } from '../src/engine/specs';
+import { forbiddenBid, handSizes, OH_SHT_HOUSE, ohShtView, trumpOf, type Action as OhShtAction, type OhShtState, type Seat } from '../src/engine/ohSht';
 import { cardName, suitOf } from '../src/engine/cards';
 import { ohShtLevel } from '../src/ai/ohSht/agent';
 import * as H from '../src/engine/hearts';
@@ -45,12 +47,16 @@ const OH_SHT_KINDS = [
   'The game ends',
 ] as const;
 
+/** Today's rules, which open its log as they do a table's (src/engine/houseRules.ts). */
+const OH_SHT_RULES = entryToDeal(OH_SHT_HOUSE, {}) as unknown as OhShtAction;
+
 function ohSht(): Referee<OhShtState, OhShtAction> {
   const agents = { 0: ohShtLevel('easy'), 1: ohShtLevel('medium'), 2: ohShtLevel('easy'), 3: ohShtLevel('medium'), 4: ohShtLevel('easy') } as const;
   return {
     out: 'src/ui/ohSht/reference.json',
     page: 'public/design/review/oh-sht/match.json',
     label(b, a, after) {
+      if (a === OH_SHT_RULES) return 'Hands from three cards up';
       const who = (seat: Seat) => (seat === YOU ? 'You' : OH_SHT_NAMES[seat]);
       if (a.type === 'bid') return `${who(b.turn)} bid${b.turn === YOU ? '' : 's'} ${a.bid}`;
       if (a.type === 'play') return `${who(b.turn)} play${b.turn === YOU ? '' : 's'} ${cardName(a.card)}`;
@@ -58,10 +64,10 @@ function ohSht(): Referee<OhShtState, OhShtAction> {
     },
     hand: (s) => s.handIndex + 1,
     kinds: OH_SHT_KINDS,
-    start: (seed) => ({ state: newOhShtGame(seed, 4), dealer: 4 }),
+    start: (seed) => ({ state: ohShtSpec.newGame(seed, 4), dealer: 4 }),
     over: (s) => s.phase === 'over',
-    act: (s, rng) => (s.phase === 'handOver' ? { type: 'next' } : agents[s.turn].act(ohShtView(s, s.turn), rng)),
-    apply: applyAction,
+    act: (s, rng) => (s.rules.version === undefined ? OH_SHT_RULES : s.phase === 'handOver' ? { type: 'next' } : agents[s.turn].act(ohShtView(s, s.turn), rng)),
+    apply: ohShtSpec.apply,
     kindsOf(b, a, after) {
       const out: { kind: string; at: 'before' | 'after' }[] = [];
       const mine = (kind: string) => out.push({ kind, at: 'before' });
@@ -86,7 +92,7 @@ function ohSht(): Referee<OhShtState, OhShtAction> {
     // The last hand, ten cards each, with a trick just completed (lying in the middle): the more seats with tricks on
     // their strips, and the more cards still in your hand, the more crowded.
     clutter(s) {
-      if (s.handIndex !== 9 || s.phase !== 'play' || s.trick.length !== 0 || s.tricks.length === 0) return 0;
+      if (s.handIndex !== handSizes(s.rules).length - 1 || s.phase !== 'play' || s.trick.length !== 0 || s.tricks.length === 0) return 0;
       const won = s.tricksWon.filter((n) => n > 0).length;
       return won * 100 + s.hands[YOU].length;
     },
